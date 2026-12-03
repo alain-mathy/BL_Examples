@@ -1,0 +1,195 @@
+﻿@page "/examples/cards-cart"
+@* @rendermode InteractiveServer *@
+
+<ExempleViewer NomFichier="Cards-Cart.razor">
+    <h3>Exemple : Cartes avec Stock, Quantité choisie &amp; Sélection</h3>
+
+    @* GRILLE DE CARTES PRODUITS *@
+    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4" style="max-width: 980px;">
+        @foreach (var produit in produits)
+        {
+            var enRupture = produit.Stock == 0;
+
+            <div class="col">
+                <div class="card h-100 shadow-sm @(enRupture ? "border-danger opacity-75" : produit.EstSelectionne ? "border-primary border-2 bg-primary-subtle" : "")"
+                     style="@(enRupture ? "cursor: not-allowed;" : "cursor: pointer;")"
+                     @onclick="() => BasculerSelection(produit)">
+
+                    @* En-tête : Case à cocher de sélection + Nom + Badge Stock *@
+                    <div class="card-header d-flex justify-content-between align-items-center @(produit.EstSelectionne ? "bg-primary text-white" : "bg-light")">
+                        <div class="d-flex align-items-center gap-2 text-truncate me-2">
+                            <input type="checkbox"
+                                   class="form-check-input m-0"
+                                   checked="@produit.EstSelectionne"
+                                   disabled="@enRupture"
+                                   @onclick:stopPropagation="true"
+                                   @onchange="() => BasculerSelection(produit)" />
+                            <span class="fw-bold text-truncate">@produit.Nom</span>
+                        </div>
+
+                        @if (enRupture)
+                        {
+                            <span class="badge bg-danger">Rupture de stock</span>
+                        }
+                        else
+                        {
+                            <span class="badge @(produit.EstSelectionne ? "bg-light text-primary" : "bg-success")">
+                                En stock (@produit.Stock)
+                            </span>
+                        }
+                    </div>
+
+                    @* Corps de la carte *@
+                    <div class="card-body d-flex flex-column">
+                        <p class="card-text small flex-grow-1 @(produit.EstSelectionne ? "text-dark" : "text-muted")">
+                            @produit.Description
+                        </p>
+
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <span class="text-muted small">Prix unitaire :</span>
+                            <span class="fs-5 fw-bold text-primary">@produit.Prix.ToString("C2")</span>
+                        </div>
+
+                        @* Sélecteur de quantité voulue (indépendant de la case à cocher) *@
+                        <div class="d-flex justify-content-between align-items-center pt-2 border-top"
+                             @onclick:stopPropagation="true">
+                            <label class="small fw-bold mb-0">Quantité :</label>
+
+                            @if (enRupture)
+                            {
+                                <span class="text-danger small fw-bold">0 disponible</span>
+                            }
+                            else
+                            {
+                                <div class="input-group input-group-sm" style="width: 135px;">
+                                    <button type="button"
+                                            class="btn btn-outline-secondary"
+                                            disabled="@(produit.QuantiteChoisie <= 1)"
+                                            @onclick="() => ModifierQuantite(produit, produit.QuantiteChoisie - 1)">
+                                        -
+                                    </button>
+
+                                    <input type="number"
+                                           class="form-control text-center fw-bold"
+                                           min="1"
+                                           max="@produit.Stock"
+                                           value="@produit.QuantiteChoisie"
+                                           @onchange="(e) => OnSaisieQuantite(produit, e)" />
+
+                                    <button type="button"
+                                            class="btn btn-outline-secondary"
+                                            disabled="@(produit.QuantiteChoisie >= produit.Stock)"
+                                            @onclick="() => ModifierQuantite(produit, produit.QuantiteChoisie + 1)">
+                                        +
+                                    </button>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    @* RÉCAPITULATIF DES PRODUITS SÉLECTIONNÉS *@
+    @if (ProduitsSelectionnes.Any())
+    {
+        <div class="card border-info shadow-sm mt-4" style="max-width: 980px;">
+            <div class="card-header bg-info text-white d-flex justify-content-between align-items-center">
+                <h6 class="mb-0 fw-bold">
+                    Produits sélectionnés (@ProduitsSelectionnes.Count) — @ProduitsSelectionnes.Sum(p => p.QuantiteChoisie) unité(s)
+                </h6>
+                <button type="button" class="btn btn-sm btn-light" @onclick="ToutDeselectionner">
+                    Tout désélectionner
+                </button>
+            </div>
+
+            <div class="card-body p-0">
+                <table class="table table-sm mb-0 align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-3">Produit</th>
+                            <th class="text-center">Quantité choisie</th>
+                            <th class="text-end">Prix unitaire</th>
+                            <th class="text-end pe-3">Sous-total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var item in ProduitsSelectionnes)
+                        {
+                            <tr>
+                                <td class="ps-3 fw-bold">@item.Nom</td>
+                                <td class="text-center">@item.QuantiteChoisie (sur @item.Stock en stock)</td>
+                                <td class="text-end">@item.Prix.ToString("C2")</td>
+                                <td class="text-end pe-3 fw-bold">@((item.Prix * item.QuantiteChoisie).ToString("C2"))</td>
+                            </tr>
+                        }
+                    </tbody>
+                    <tfoot class="table-light">
+                        <tr>
+                            <td colspan="3" class="text-end fw-bold">Total général :</td>
+                            <td class="text-end pe-3 fs-5 fw-bold text-primary">
+                                @ProduitsSelectionnes.Sum(p => p.Prix * p.QuantiteChoisie).ToString("C2")
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    }
+</ExempleViewer>
+
+@code {
+    private List<ProduitCatalogue> produits =
+    [
+        new(1, "Clé dynamométrique", "Plage 20 à 200 Nm avec coffret.", 89.90m, stock: 5),
+        new(2, "Huile moteur 5W30 (5L)", "Bidon norme ACEA C3.", 42.00m, stock: 0),
+        new(3, "Valise diagnostic OBD2", "Lecture codes défauts moteur.", 129.00m, stock: 3),
+        new(4, "Filtre à huile universel", "Compatible moteurs essence/diesel.", 14.50m, stock: 0),
+        new(5, "Chargeur de batterie 12V", "Maintien de charge intelligent.", 55.00m, stock: 8),
+        new(6, "Jeu de plaquettes avant", "Qualité origine homologuée.", 48.00m, stock: 4)
+    ];
+
+    private List<ProduitCatalogue> ProduitsSelectionnes => produits
+        .Where(p => p.EstSelectionne && p.Stock > 0)
+        .ToList();
+
+    private void BasculerSelection(ProduitCatalogue produit)
+    {
+        if (produit.Stock == 0) return;
+        produit.EstSelectionne = !produit.EstSelectionne;
+    }
+
+    private void ModifierQuantite(ProduitCatalogue produit, int nouvelleQuantite)
+    {
+        if (produit.Stock == 0) return;
+        produit.QuantiteChoisie = Math.Clamp(nouvelleQuantite, 1, produit.Stock);
+    }
+
+    private void OnSaisieQuantite(ProduitCatalogue produit, ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var valeur))
+        {
+            ModifierQuantite(produit, valeur);
+        }
+    }
+
+    private void ToutDeselectionner()
+    {
+        foreach (var p in produits)
+        {
+            p.EstSelectionne = false;
+        }
+    }
+
+    public class ProduitCatalogue(int id, string nom, string description, decimal prix, int stock)
+    {
+        public int Id { get; set; } = id;
+        public string Nom { get; set; } = nom;
+        public string Description { get; set; } = description;
+        public decimal Prix { get; set; } = prix;
+        public int Stock { get; set; } = stock;
+        public int QuantiteChoisie { get; set; } = stock > 0 ? 1 : 0;
+        public bool EstSelectionne { get; set; }
+    }
+}

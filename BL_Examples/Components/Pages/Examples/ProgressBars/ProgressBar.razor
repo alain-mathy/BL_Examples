@@ -1,0 +1,121 @@
+﻿@page "/examples/progressbar"
+@* @rendermode InteractiveServer *@
+
+<ExempleViewer NomFichier="ProgressBar.razor">
+    <h3>Exemple : Barre de progression (ProgressBar)</h3>
+
+    <div class="row g-4" style="max-width: 850px;">
+        @* 1. TRAITEMENT ASYNCHRONE PAR LOT (Import / Calcul) *@
+        <div class="col-12">
+            <div class="card p-4 shadow-sm">
+                <h5 class="mb-2">1. Progression d'un traitement asynchrone (Lot de @TotalElements éléments)</h5>
+                <p class="text-muted small mb-3">
+                    Met à jour l'interface à chaque étape grâce à <code>StateHasChanged()</code>.
+                </p>
+
+                <div class="progress mb-2" style="height: 26px;">
+                    <div class="progress-bar progress-bar-striped @(enCours ? "progress-bar-animated" : "bg-success")"
+                         role="progressbar"
+                         style="width: @PourcentageTraitement%;">
+                        <strong>@PourcentageTraitement %</strong>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center mt-2">
+                    <span class="small text-muted">@statutTraitement</span>
+                    <button class="btn btn-primary btn-sm" @onclick="LancerTraitement" disabled="@enCours">
+                        @(enCours ? "Traitement en cours..." : "Lancer le traitement")
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        @* 2. PROGRESSION MANUELLE AVEC COULEURS DYNAMIQUES *@
+        <div class="col-md-6">
+            <div class="card p-4 shadow-sm h-100">
+                <h5 class="mb-3">2. Contrôle manuel &amp; Couleur selon seuil</h5>
+
+                <div class="progress mb-3" style="height: 22px;">
+                    <div class="progress-bar @CouleurSelonValeur"
+                         role="progressbar"
+                         style="width: @valeurManuelle%;">
+                        @valeurManuelle %
+                    </div>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <button class="btn btn-outline-secondary btn-sm" @onclick="() => ModifierValeur(-10)" disabled="@(valeurManuelle <= 0)">
+                        - 10 %
+                    </button>
+                    <button class="btn btn-outline-primary btn-sm" @onclick="() => ModifierValeur(10)" disabled="@(valeurManuelle >= 100)">
+                        + 10 %
+                    </button>
+                    <button class="btn btn-outline-danger btn-sm ms-auto" @onclick="() => valeurManuelle = 0">
+                        Zéro
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        @* 3. BARRE MULTI-SEGMENTS (Répartition) *@
+        <div class="col-md-6">
+            <div class="card p-4 shadow-sm h-100">
+                <h5 class="mb-3">3. Barre multi-segments (Stockage)</h5>
+
+                <div class="progress mb-3" style="height: 22px;">
+                    <div class="progress-bar bg-primary" style="width: 45%">Photos (45%)</div>
+                    <div class="progress-bar bg-success" style="width: 25%">Docs (25%)</div>
+                    <div class="progress-bar bg-warning text-dark" style="width: 15%">Vidéos (15%)</div>
+                </div>
+
+                <small class="text-muted">
+                    85 % utilisés — 15 % d'espace libre restant.
+                </small>
+            </div>
+        </div>
+    </div>
+</ExempleViewer>
+
+@code {
+    // --- Logique 1 : Traitement asynchrone ---
+    private const int TotalElements = 10;
+    private int elementsTraites;
+    private bool enCours;
+    private string statutTraitement = "Prêt à démarrer.";
+
+    private int PourcentageTraitement => (int)Math.Round((double)elementsTraites / TotalElements * 100);
+
+    private async Task LancerTraitement()
+    {
+        enCours = true;
+        elementsTraites = 0;
+
+        for (int i = 1; i <= TotalElements; i++)
+        {
+            statutTraitement = $"Traitement de l'élément {i} sur {TotalElements}...";
+            await Task.Delay(350); // Simule le traitement d'un élément
+            elementsTraites = i;
+
+            // Force Blazor à rafraîchir la barre pendant la boucle
+            StateHasChanged();
+        }
+
+        statutTraitement = "Traitement terminé avec succès !";
+        enCours = false;
+    }
+
+    // --- Logique 2 : Contrôle manuel ---
+    private int valeurManuelle = 40;
+
+    private string CouleurSelonValeur => valeurManuelle switch
+    {
+        < 30 => "bg-danger",
+        < 70 => "bg-warning text-dark",
+        _ => "bg-success"
+    };
+
+    private void ModifierValeur(int delta)
+    {
+        valeurManuelle = Math.Clamp(valeurManuelle + delta, 0, 100);
+    }
+}

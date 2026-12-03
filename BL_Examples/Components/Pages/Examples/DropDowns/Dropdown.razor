@@ -1,0 +1,143 @@
+﻿@page "/examples/dropdown"
+@* @rendermode InteractiveServer *@
+
+<ExempleViewer NomFichier="Dropdown.razor">
+    <h3>Exemple : Dropdown / Menu déroulant (sans JavaScript)</h3>
+
+    <div class="row g-4" style="max-width: 800px;">
+        @* 1. MENU D'ACTIONS CLASSIQUE *@
+        <div class="col-md-6">
+            <div class="card p-4 shadow-sm h-100">
+                <h5 class="mb-2">1. Menu d'actions</h5>
+                <p class="text-muted small mb-3">
+                    Utile pour regrouper plusieurs boutons d'action (Modifier, Exporter, Supprimer) dans un tableau.
+                </p>
+
+                <div class="dropdown position-relative">
+                    <button type="button"
+                            class="btn btn-primary dropdown-toggle"
+                            @onclick="() => menuActionsOuvert = !menuActionsOuvert">
+                        Actions
+                    </button>
+
+                    @if (menuActionsOuvert)
+                    {
+                        @* Fond invisible permettant de fermer le menu si on clique à côté *@
+                        <div class="position-fixed top-0 start-0 w-100 h-100"
+                             style="z-index: 999;"
+                             @onclick="() => menuActionsOuvert = false">
+                        </div>
+
+                        <ul class="dropdown-menu show shadow" style="z-index: 1000;">
+                            <li>
+                                <button type="button" class="dropdown-item" @onclick='() => ExecuterAction("Modifier")'>
+                                    ✏️ Modifier la fiche
+                                </button>
+                            </li>
+                            <li>
+                                <button type="button" class="dropdown-item" @onclick='() => ExecuterAction("Dupliquer")'>
+                                    📋 Dupliquer
+                                </button>
+                            </li>
+                            <li><hr class="dropdown-divider" /></li>
+                            <li>
+                                <button type="button" class="dropdown-item text-danger" @onclick='() => ExecuterAction("Supprimer")'>
+                                    🗑️ Supprimer
+                                </button>
+                            </li>
+                        </ul>
+                    }
+                </div>
+
+                @if (!string.IsNullOrEmpty(derniereAction))
+                {
+                    <div class="alert alert-info mt-3 mb-0 py-2 small">
+                        Action choisie : <strong>@derniereAction</strong>
+                    </div>
+                }
+            </div>
+        </div>
+
+        @* 2. SÉLECTEUR PERSONNALISÉ AVEC BADGES (Plus riche qu'un <select>) *@
+        <div class="col-md-6">
+            <div class="card p-4 shadow-sm h-100">
+                <h5 class="mb-2">2. Sélecteur personnalisé (Statut)</h5>
+                <p class="text-muted small mb-3">
+                    Permet d'afficher des badges colorés dans la liste (impossible avec un <code>&lt;select&gt;</code> HTML standard).
+                </p>
+
+                <div class="dropdown position-relative">
+                    <button type="button"
+                            class="btn btn-outline-secondary dropdown-toggle d-flex align-items-center justify-content-between w-100"
+                            @onclick="() => menuStatutOuvert = !menuStatutOuvert">
+                        <span>
+                            <span class="badge @statutSelectionne.CssBadge me-2">●</span>
+                            @statutSelectionne.Libelle
+                        </span>
+                    </button>
+
+                    @if (menuStatutOuvert)
+                    {
+                        <div class="position-fixed top-0 start-0 w-100 h-100"
+                             style="z-index: 999;"
+                             @onclick="() => menuStatutOuvert = false">
+                        </div>
+
+                        <ul class="dropdown-menu show w-100 shadow" style="z-index: 1000;">
+                            @foreach (var statut in statuts)
+                            {
+                                <li>
+                                    <button type="button"
+                                            class="dropdown-item d-flex align-items-center justify-content-between @(statut == statutSelectionne ? "active" : "")"
+                                            @onclick="() => ChoisirStatut(statut)">
+                                        <span>
+                                            <span class="badge @statut.CssBadge me-2">●</span>
+                                            @statut.Libelle
+                                        </span>
+                                        @if (statut == statutSelectionne)
+                                        {
+                                            <span>✓</span>
+                                        }
+                                    </button>
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</ExempleViewer>
+
+@code {
+    // --- Logique 1 : Menu d'actions ---
+    private bool menuActionsOuvert;
+    private string? derniereAction;
+
+    private void ExecuterAction(string action)
+    {
+        derniereAction = action;
+        menuActionsOuvert = false;
+    }
+
+    // --- Logique 2 : Sélecteur personnalisé ---
+    private bool menuStatutOuvert;
+
+    private List<StatutItem> statuts =
+    [
+        new("Brouillon", "bg-secondary"),
+        new("En cours de traitement", "bg-warning text-dark"),
+        new("Validé et expédié", "bg-success"),
+        new("Annulé", "bg-danger")
+    ];
+
+    private StatutItem statutSelectionne = new("Brouillon", "bg-secondary");
+
+    private void ChoisirStatut(StatutItem statut)
+    {
+        statutSelectionne = statut;
+        menuStatutOuvert = false;
+    }
+
+    public record StatutItem(string Libelle, string CssBadge);
+}

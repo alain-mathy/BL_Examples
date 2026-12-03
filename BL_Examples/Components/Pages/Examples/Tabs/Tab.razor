@@ -1,0 +1,103 @@
+﻿@page "/examples/tab"
+@* @rendermode InteractiveServer *@
+
+<ExempleViewer NomFichier="Tab.razor">
+    <h3>Exemple : Onglets (Tabs) en pur Blazor + Bootstrap</h3>
+
+    @* VARIANTE 1 : ONGLETS CLASSIQUES (nav-tabs) *@
+    <div class="card shadow-sm mb-4" style="max-width: 700px;">
+        <div class="card-header bg-white pb-0 border-bottom-0">
+            <ul class="nav nav-tabs">
+                <li class="nav-item">
+                    <button type="button"
+                            class="nav-link @(ongletActif == 1 ? "active fw-bold" : "")"
+                            @onclick="() => ongletActif = 1">
+                        Informations générales
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button type="button"
+                            class="nav-link @(ongletActif == 2 ? "active fw-bold" : "")"
+                            @onclick="() => ongletActif = 2">
+                        Caractéristiques techniques
+                    </button>
+                </li>
+                <li class="nav-item">
+                    <button type="button"
+                            class="nav-link @(ongletActif == 3 ? "active fw-bold" : "")"
+                            @onclick="() => ongletActif = 3">
+                        Avis clients <span class="badge bg-secondary ms-1">2</span>
+                    </button>
+                </li>
+            </ul>
+        </div>
+
+        <div class="card-body p-4 border-top">
+            @if (ongletActif == 1)
+            {
+                <h5>Présentation du produit</h5>
+                <p class="mb-0">
+                    Cet onglet s'affiche uniquement lorsque <code>ongletActif == 1</code>.
+                    Aucun JavaScript n'est exécuté : Blazor ne rend que le contenu de l'onglet sélectionné.
+                </p>
+            }
+            else if (ongletActif == 2)
+            {
+                <h5>Fiche technique</h5>
+                <ul class="mb-0">
+                    <li><strong>Poids :</strong> 1,4 kg</li>
+                    <li><strong>Garantie :</strong> 2 ans</li>
+                    <li><strong>Référence :</strong> REF-2026-BLZ</li>
+                </ul>
+            }
+            else if (ongletActif == 3)
+            {
+                <h5>Derniers avis</h5>
+                <div class="border-start border-3 border-success ps-3 mb-2">
+                    <strong>Marc D.</strong> — Très bon matériel, conforme à la description.
+                </div>
+                <div class="border-start border-3 border-success ps-3">
+                    <strong>Sophie L.</strong> — Livraison rapide et emballage soigné.
+                </div>
+            }
+        </div>
+    </div>
+
+    @* VARIANTE 2 : ONGLETS PILULES (nav-pills) *@
+    <div class="card p-4 shadow-sm" style="max-width: 700px;">
+        <h5 class="mb-3">Variante style "Pilules" (nav-pills)</h5>
+
+        <ul class="nav nav-pills mb-3">
+            <li class="nav-item">
+                <button type="button"
+                        class="nav-link @(piluleActive == "profil" ? "active" : "")"
+                        @onclick='() => piluleActive = "profil"'>
+                    Mon Profil
+                </button>
+            </li>
+            <li class="nav-item">
+                <button type="button"
+                        class="nav-link @(piluleActive == "securite" ? "active" : "")"
+                        @onclick='() => piluleActive = "securite"'>
+                    Sécurité
+                </button>
+            </li>
+        </ul>
+
+        <div class="p-3 bg-light rounded">
+            @if (piluleActive == "profil")
+            {
+                <span>Contenu de l'onglet <strong>Mon Profil</strong>.</span>
+            }
+            else
+            {
+                <span>Contenu de l'onglet <strong>Sécurité</strong> (changement de mot de passe, etc.).</span>
+            }
+        </div>
+    </div>
+</ExempleViewer>
+
+@code {
+    private int ongletActif = 1;
+    private string piluleActive = "profil";
+}

@@ -1,0 +1,188 @@
+@page "/examples/forms"
+@using System.ComponentModel.DataAnnotations
+@* @rendermode InteractiveServer *@ 
+
+<ExempleViewer NomFichier="Forms.razor">
+    <h3>Exemple : Formulaire complet</h3>
+
+    <EditForm Model="model" OnValidSubmit="HandleValidSubmit" class="card p-4 shadow-sm" style="max-width: 650px;" FormName="form-example">
+        <DataAnnotationsValidator />
+        <ValidationSummary class="alert alert-danger" />
+
+        <div class="mb-3">
+            <label class="form-label">1. InputText (Nom) *</label>
+            <InputText @bind-Value="model.Nom" class="form-control" />
+            <ValidationMessage For="() => model.Nom" class="text-danger" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">2. InputText (Email) *</label>
+            <InputText @bind-Value="model.Email" type="email" class="form-control" />
+            <ValidationMessage For="() => model.Email" class="text-danger" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">3. InputText (Mot de passe) *</label>
+            <InputText @bind-Value="model.MotDePasse" type="password" class="form-control" />
+            <ValidationMessage For="() => model.MotDePasse" class="text-danger" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">4. InputTextArea (Description)</label>
+            <InputTextArea @bind-Value="model.Description" class="form-control" rows="3" />
+        </div>
+
+        <div class="row">
+            <div class="col-6 mb-3">
+                <label class="form-label">5. InputNumber (Entier)</label>
+                <InputNumber @bind-Value="model.Quantite" class="form-control" />
+            </div>
+            <div class="col-6 mb-3">
+                <label class="form-label">6. InputNumber (Décimal)</label>
+                <InputNumber @bind-Value="model.Prix" class="form-control" />
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-4 mb-3">
+                <label class="form-label">7. InputDate (Date)</label>
+                <InputDate @bind-Value="model.Date" class="form-control" />
+            </div>
+            <div class="col-4 mb-3">
+                <label class="form-label">8. InputDate (Heure)</label>
+                <InputDate Type="InputDateType.Time" @bind-Value="model.Heure" class="form-control" />
+            </div>
+            <div class="col-4 mb-3">
+                <label class="form-label">9. InputDate (DateTime)</label>
+                <InputDate Type="InputDateType.DateTimeLocal" @bind-Value="model.DateHeure" class="form-control" />
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-6 mb-3">
+                <label class="form-label">10. InputSelect (Texte) *</label>
+                <InputSelect @bind-Value="model.Pays" class="form-select">
+                    <option value="">-- Choisir --</option>
+                    <option value="BE">Belgique</option>
+                    <option value="FR">France</option>
+                </InputSelect>
+                <ValidationMessage For="() => model.Pays" class="text-danger" />
+            </div>
+            <div class="col-6 mb-3">
+                <label class="form-label">11. InputSelect (Enum)</label>
+                <InputSelect @bind-Value="model.Priorite" class="form-select">
+                    @foreach (var item in Enum.GetValues<Priorite>())
+                    {
+                        <option value="@item">@item</option>
+                    }
+                </InputSelect>
+            </div>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label d-block">12. InputRadioGroup</label>
+            <InputRadioGroup @bind-Value="model.Livraison">
+                <div class="form-check form-check-inline">
+                    <InputRadio Value="@("Domicile")" class="form-check-input" id="r1" />
+                    <label class="form-check-label" for="r1">Domicile</label>
+                </div>
+                <div class="form-check form-check-inline">
+                    <InputRadio Value="@("Magasin")" class="form-check-input" id="r2" />
+                    <label class="form-check-label" for="r2">Magasin</label>
+                </div>
+            </InputRadioGroup>
+        </div>
+
+        <div class="mb-3">
+            <div class="form-check">
+                <InputCheckbox @bind-Value="model.AccepteConditions" class="form-check-input" id="chk1" />
+                <label class="form-check-label" for="chk1">13. InputCheckbox (J'accepte) *</label>
+            </div>
+            <ValidationMessage For="() => model.AccepteConditions" class="text-danger" />
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">14. InputFile</label>
+            <InputFile OnChange="HandleFile" class="form-control" />
+        </div>
+
+        <button type="submit" class="btn btn-primary">Valider</button>
+    </EditForm>
+
+    @if (estSoumis)
+    {
+        <div class="alert alert-success mt-3" style="max-width: 650px;">
+            <h5 class="alert-heading">Formulaire valide ! Voici toutes les valeurs :</h5>
+            <hr />
+            <ul class="mb-0">
+                <li><strong>Nom :</strong> @model.Nom</li>
+                <li><strong>Email :</strong> @model.Email</li>
+                <li><strong>Mot de passe :</strong> @model.MotDePasse</li>
+                <li><strong>Description :</strong> @(string.IsNullOrWhiteSpace(model.Description) ? "(vide)" : model.Description)</li>
+                <li><strong>Quantité :</strong> @model.Quantite</li>
+                <li><strong>Prix :</strong> @model.Prix.ToString("C2")</li>
+                <li><strong>Date :</strong> @model.Date</li>
+                <li><strong>Heure :</strong> @model.Heure</li>
+                <li><strong>Date &amp; Heure :</strong> @model.DateHeure</li>
+                <li><strong>Pays :</strong> @model.Pays</li>
+                <li><strong>Priorité :</strong> @model.Priorite</li>
+                <li><strong>Livraison :</strong> @model.Livraison</li>
+                <li><strong>Conditions acceptées :</strong> @(model.AccepteConditions ? "Oui" : "Non")</li>
+                <li><strong>Fichier :</strong> @(nomFichier ?? "Aucun")</li>
+            </ul>
+        </div>
+    }
+</ExempleViewer>
+
+@code {
+    private FormModel model = new();
+    private string? nomFichier;
+    private bool estSoumis;
+
+    private void HandleFile(InputFileChangeEventArgs e)
+    {
+        nomFichier = e.File.Name;
+    }
+
+    private void HandleValidSubmit()
+    {
+        estSoumis = true;
+    }
+
+    public enum Priorite
+    {
+        Basse,
+        Normale,
+        Haute
+    }
+
+    public class FormModel
+    {
+        [Required(ErrorMessage = "Le nom est obligatoire.")]
+        public string Nom { get; set; } = "";
+
+        [Required(ErrorMessage = "L'email est obligatoire.")]
+        [EmailAddress(ErrorMessage = "Email invalide.")]
+        public string Email { get; set; } = "";
+
+        [Required(ErrorMessage = "Mot de passe obligatoire.")]
+        [MinLength(6, ErrorMessage = "Minimum 6 caractères.")]
+        public string MotDePasse { get; set; } = "";
+
+        public string? Description { get; set; }
+        public int Quantite { get; set; } = 1;
+        public decimal Prix { get; set; } = 10.50m;
+        public DateOnly Date { get; set; } = DateOnly.FromDateTime(DateTime.Today);
+        public TimeOnly Heure { get; set; } = new(10, 0);
+        public DateTime DateHeure { get; set; } = DateTime.Now;
+
+        [Required(ErrorMessage = "Choisissez un pays.")]
+        public string Pays { get; set; } = "";
+
+        public Priorite Priorite { get; set; } = Priorite.Normale;
+        public string Livraison { get; set; } = "Domicile";
+
+        [Range(typeof(bool), "true", "true", ErrorMessage = "Vous devez accepter.")]
+        public bool AccepteConditions { get; set; }
+    }
+}

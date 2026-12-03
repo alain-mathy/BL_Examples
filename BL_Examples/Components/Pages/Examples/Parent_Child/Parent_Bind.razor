@@ -1,0 +1,47 @@
+﻿@page "/examples/bind-bidirectionnel"
+@* @rendermode InteractiveServer *@
+
+<ExempleViewer NomFichier="Parent_Bind.razor">
+    <h3>Exemple : Liaison bidirectionnelle personnalisée (@@bind-Valeur)</h3>
+    <p class="text-muted small mb-4">
+        Modifiez la valeur depuis l'<strong>Enfant</strong> (boutons - / +) ou depuis le <strong>Parent</strong> : les deux restent synchronisés automatiquement.
+    </p>
+
+    <div class="row g-4" style="max-width: 750px;">
+        @* COMPOSANT ENFANT AVEC @bind-Valeur *@
+        <div class="col-md-6">
+            <Child_Bind Libelle="Composant Enfant (Quantité)"
+                        Min="0"
+                        Max="10"
+                        @bind-Valeur="quantite" />
+        </div>
+
+        @* CONTRÔLE CÔTÉ PARENT *@
+        <div class="col-md-6">
+            <div class="card p-3 shadow-sm h-100">
+                <h6 class="fw-bold">Côté Parent</h6>
+                <p class="mb-2">
+                    Valeur actuelle dans le Parent :
+                    <span class="badge bg-primary fs-6">@quantite</span>
+                </p>
+                <p class="text-muted small mb-3">
+                    Total calculé par le Parent (× 15,00 €) :
+                    <strong>@((quantite * 15m).ToString("C2"))</strong>
+                </p>
+
+                <div class="d-flex gap-2 mt-auto">
+                    <button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => quantite = 5">
+                        Forcer à 5 (Parent)
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => quantite = 0">
+                        Remettre à 0
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</ExempleViewer>
+
+@code {
+    private int quantite = 2;
+}

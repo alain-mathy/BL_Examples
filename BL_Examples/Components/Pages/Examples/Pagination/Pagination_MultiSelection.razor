@@ -1,0 +1,206 @@
+﻿@page "/exemples/pagination-multi-selection"
+
+<ExempleViewer NomFichier="Pagination_MultiSelection.razor">
+    <h3>Exemple : Pagination + Multi-sélection</h3>
+    <p class="text-muted small mb-3">
+        Les cases cochées sont mémorisées sur toutes les pages via un <code>HashSet&lt;int&gt;</code>.
+    </p>
+
+    @* RÉCAPITULATIF VISUEL DES ÉLÉMENTS SÉLECTIONNÉS (TOUTES PAGES CONFONDUES) *@
+    @if (ElementsSelectionnes.Any())
+    {
+        <div class="border rounded p-2 mb-3 bg-white" style="max-height: 110px; overflow-y: auto;">
+            <div class="d-flex flex-wrap gap-1">
+                @foreach (var sel in ElementsSelectionnes)
+                {
+                    <span class="badge bg-primary d-inline-flex align-items-center gap-1">
+                        #@sel.Id @sel.Nom
+                        <button type="button"
+                                class="btn-close btn-close-white"
+                                style="font-size: 0.55rem;"
+                                title="Retirer de la sélection"
+                                @onclick="() => idsSelectionnes.Remove(sel.Id)">
+                        </button>
+                    </span>
+                }
+            </div>
+        </div>
+    }
+
+    <div style="max-width: 750px;">
+        @* BARRE D'ACTIONS MULTI-SÉLECTION *@
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 bg-light border rounded px-3 py-2 mb-3">
+            <span class="small">
+                <strong>@idsSelectionnes.Count</strong> sélectionné(s) au total (sur @tousLesElements.Count)
+            </span>
+
+            <div class="d-flex gap-2">
+                <button type="button"
+                        class="btn btn-sm btn-outline-primary"
+                        @onclick="ToutSelectionnerGlobal">
+                    Tout cocher (@tousLesElements.Count)
+                </button>
+                <button type="button"
+                        class="btn btn-sm btn-outline-secondary"
+                        disabled="@(!idsSelectionnes.Any())"
+                        @onclick="() => idsSelectionnes.Clear()">
+                    Tout décocher
+                </button>
+            </div>
+        </div>
+
+        @* BARRE SUPÉRIEURE : INFO + SÉLECTEUR TAILLE DE PAGE *@
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <span class="text-muted small">
+                Affichage de <strong>@IndexDebut</strong> à <strong>@IndexFin</strong> sur <strong>@tousLesElements.Count</strong> éléments
+            </span>
+
+            <div class="d-flex align-items-center gap-2">
+                <label class="form-label mb-0 small text-muted">Par page :</label>
+                <select class="form-select form-select-sm" style="width: auto;" value="@taillePage" @onchange="ChangerTaillePage">
+                    <option value="5">5</option>
+                    <option value="10">10</option>
+                    <option value="20">20</option>
+                </select>
+            </div>
+        </div>
+
+        @* TABLEAU PAGINÉ AVEC CASES À COCHER *@
+        <table class="table table-bordered table-hover table-sm mb-3">
+            <thead class="table-dark">
+                <tr>
+                    <th style="width: 40px;" class="text-center">
+                        <input type="checkbox"
+                               class="form-check-input"
+                               checked="@TouteLaPageEstSelectionnee"
+                               title="Cocher/décocher la page courante"
+                               @onchange="BasculerPageCourante" />
+                    </th>
+                    <th style="width: 70px;">#</th>
+                    <th>Article</th>
+                    <th>Emplacement</th>
+                    <th class="text-end">Stock</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in ElementsPages)
+                {
+                    var estCoche = idsSelectionnes.Contains(item.Id);
+
+                    <tr class="@(estCoche ? "table-primary" : "")"
+                        style="cursor: pointer;"
+                        @onclick="() => BasculerLigne(item.Id)">
+                        <td class="text-center" @onclick:stopPropagation="true">
+                            <input type="checkbox"
+                                   class="form-check-input"
+                                   checked="@estCoche"
+                                   @onchange="() => BasculerLigne(item.Id)" />
+                        </td>
+                        <td class="text-muted">@item.Id</td>
+                        <td class="fw-bold">@item.Nom</td>
+                        <td>@item.Emplacement</td>
+                        <td class="text-end">
+                            <span class="badge @(item.Stock > 5 ? "bg-success" : "bg-warning text-dark")">
+                                @item.Stock
+                            </span>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        @* CONTRÔLES DE PAGINATION *@
+        <nav aria-label="Navigation des pages" class="d-flex justify-content-between align-items-center">
+            <span class="small text-muted">
+                Page <strong>@pageActuelle</strong> / <strong>@TotalPages</strong>
+            </span>
+
+            <ul class="pagination pagination-sm mb-0">
+                <li class="page-item @(pageActuelle == 1 ? "disabled" : "")">
+                    <button type="button" class="page-link" @onclick="() => AllerAPage(1)">«</button>
+                </li>
+                <li class="page-item @(pageActuelle == 1 ? "disabled" : "")">
+                    <button type="button" class="page-link" @onclick="() => AllerAPage(pageActuelle - 1)">Précédent</button>
+                </li>
+
+                @for (int i = 1; i <= TotalPages; i++)
+                {
+                    var numeroPage = i;
+                    <li class="page-item @(numeroPage == pageActuelle ? "active" : "")">
+                        <button type="button" class="page-link" @onclick="() => AllerAPage(numeroPage)">
+                            @numeroPage
+                        </button>
+                    </li>
+                }
+
+                <li class="page-item @(pageActuelle == TotalPages ? "disabled" : "")">
+                    <button type="button" class="page-link" @onclick="() => AllerAPage(pageActuelle + 1)">Suivant</button>
+                </li>
+                <li class="page-item @(pageActuelle == TotalPages ? "disabled" : "")">
+                    <button type="button" class="page-link" @onclick="() => AllerAPage(TotalPages)">»</button>
+                </li>
+            </ul>
+        </nav>
+    </div>
+</ExempleViewer>
+
+@code {
+    private List<ArticleStock> tousLesElements = [];
+    private int pageActuelle = 1;
+    private int taillePage = 5;
+    private HashSet<int> idsSelectionnes = [];
+
+    private int TotalPages => Math.Max(1, (int)Math.Ceiling((double)tousLesElements.Count / taillePage));
+    private IEnumerable<ArticleStock> ElementsPages => tousLesElements.Skip((pageActuelle - 1) * taillePage).Take(taillePage);
+    private int IndexDebut => tousLesElements.Count == 0 ? 0 : ((pageActuelle - 1) * taillePage) + 1;
+    private int IndexFin => Math.Min(pageActuelle * taillePage, tousLesElements.Count);
+    private IEnumerable<ArticleStock> ElementsSelectionnes => tousLesElements
+        .Where(x => idsSelectionnes.Contains(x.Id));
+
+    private bool TouteLaPageEstSelectionnee => ElementsPages.Any() && ElementsPages.All(e => idsSelectionnes.Contains(e.Id));
+
+    protected override void OnInitialized()
+    {
+        tousLesElements = Enumerable.Range(1, 37)
+            .Select(i => new ArticleStock(i, $"Pièce détachée #{i:D3}", $"Allée {(char)('A' + (i % 4))} - Rayon {(i % 8) + 1}", (i * 3) % 25 + 1))
+            .ToList();
+    }
+
+    private void BasculerLigne(int id)
+    {
+        if (!idsSelectionnes.Add(id))
+            idsSelectionnes.Remove(id);
+    }
+
+    private void BasculerPageCourante(ChangeEventArgs e)
+    {
+        if (e.Value is true)
+        {
+            foreach (var item in ElementsPages)
+                idsSelectionnes.Add(item.Id);
+        }
+        else
+        {
+            foreach (var item in ElementsPages)
+                idsSelectionnes.Remove(item.Id);
+        }
+    }
+
+    private void ToutSelectionnerGlobal()
+    {
+        idsSelectionnes = tousLesElements.Select(x => x.Id).ToHashSet();
+    }
+
+    private void AllerAPage(int page) => pageActuelle = Math.Clamp(page, 1, TotalPages);
+
+    private void ChangerTaillePage(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int nouvelleTaille))
+        {
+            taillePage = nouvelleTaille;
+            pageActuelle = 1;
+        }
+    }
+
+    public record ArticleStock(int Id, string Nom, string Emplacement, int Stock);
+}

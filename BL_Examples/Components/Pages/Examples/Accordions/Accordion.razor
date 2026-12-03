@@ -1,0 +1,108 @@
+@page "/examples/accordion"
+@* @rendermode InteractiveServer *@
+
+<ExempleViewer NomFichier="Accordion.razor">
+    <h3>Exemple : Accordéon en pur Blazor + Bootstrap</h3>
+
+    @* VARIANTE 1 : ACCORDÉON EXCLUSIF (Une seule section ouverte à la fois) *@
+    <h5 class="mt-4 mb-2">1. Accordéon exclusif (mode FAQ)</h5>
+    <div class="accordion shadow-sm mb-4" style="max-width: 700px;">
+        @foreach (var item in questions)
+        {
+            var estOuvert = idOuvert == item.Id;
+
+            <div class="accordion-item">
+                <h2 class="accordion-header">
+                    <button type="button"
+                            class="accordion-button @(estOuvert ? "" : "collapsed")"
+                            @onclick="() => BasculerExclusif(item.Id)">
+                        @item.Titre
+                    </button>
+                </h2>
+
+                @if (estOuvert)
+                {
+                    <div class="accordion-collapse collapse show">
+                        <div class="accordion-body">
+                            @item.Contenu
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    @* VARIANTE 2 : ACCORDÉON MULTIPLE (Plusieurs sections ouvertes simultanément) *@
+    <h5 class="mb-2">2. Accordéon multiple (ouverture indépendante)</h5>
+    <div class="mb-2">
+        <button type="button" class="btn btn-sm btn-outline-primary me-1" @onclick="ToutOuvrir">Tout ouvrir</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="ToutFermer">Tout fermer</button>
+    </div>
+
+    <div class="accordion shadow-sm" style="max-width: 700px;">
+        @foreach (var item in sections)
+        {
+            var estOuvert = idsOuverts.Contains(item.Id);
+
+            <div class="accordion-item">
+                <h2 class="accordion-header">
+                    <button type="button"
+                            class="accordion-button @(estOuvert ? "" : "collapsed")"
+                            @onclick="() => BasculerMultiple(item.Id)">
+                        @item.Titre
+                    </button>
+                </h2>
+
+                @if (estOuvert)
+                {
+                    <div class="accordion-collapse collapse show">
+                        <div class="accordion-body">
+                            @item.Contenu
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</ExempleViewer>
+
+@code {
+    // --- Logique Variante 1 (Exclusif) ---
+    private int? idOuvert = 1; // La section 1 est ouverte par défaut
+
+    private void BasculerExclusif(int id)
+    {
+        idOuvert = (idOuvert == id) ? null : id;
+    }
+
+    // --- Logique Variante 2 (Multiple) ---
+    private HashSet<int> idsOuverts = new();
+
+    private void BasculerMultiple(int id)
+    {
+        if (!idsOuverts.Add(id))
+        {
+            idsOuverts.Remove(id);
+        }
+    }
+
+    private void ToutOuvrir() => idsOuverts = sections.Select(s => s.Id).ToHashSet();
+    private void ToutFermer() => idsOuverts.Clear();
+
+    // --- Données de démonstration ---
+    private List<SectionItem> questions =
+    [
+        new(1, "Comment fonctionne cet accordéon sans JavaScript ?", "Blazor ajoute ou retire dynamiquement la classe Bootstrap 'collapsed' sur le bouton et affiche le bloc 'collapse show' via un simple @if."),
+        new(2, "Peut-on mettre un formulaire ou un tableau à l'intérieur ?", "Oui, n'importe quel contenu HTML ou composant Blazor peut être placé dans le bloc 'accordion-body'."),
+        new(3, "Comment fermer toutes les sections par défaut ?", "Il suffit d'initialiser la variable 'idOuvert' à null au lieu de 1.")
+    ];
+
+    private List<SectionItem> sections =
+    [
+        new(1, "Section A : Informations de livraison", "Livraison standard sous 48h ouvrables en Belgique et en France."),
+        new(2, "Section B : Conditions de retour", "Vous disposez de 14 jours pour retourner un article non utilisé."),
+        new(3, "Section C : Garantie constructeur", "Tous nos outils bénéficient d'une garantie de 2 ans.")
+    ];
+
+    public record SectionItem(int Id, string Titre, string Contenu);
+}

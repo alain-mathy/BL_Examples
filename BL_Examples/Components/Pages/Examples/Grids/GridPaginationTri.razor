@@ -1,0 +1,48 @@
+﻿@page "/examples/grid--pagination-tri"
+@* @rendermode InteractiveServer *@
+@using Microsoft.AspNetCore.Components.QuickGrid
+
+<ExempleViewer NomFichier="GridPaginationTri.razor">
+    <h3>QuickGrid avec Pagination et Tri</h3>
+
+    <div class="card shadow-sm" style="max-width: 800px;">
+        <QuickGrid Items="@articles.AsQueryable()" Pagination="@pagination" Class="table table-striped table-hover mb-0">
+            <PropertyColumn Property="@(a => a.Id)" Title="ID" Sortable="true" IsDefaultSortColumn="true" InitialSortDirection="SortDirection.Ascending" />
+            <PropertyColumn Property="@(a => a.Nom)" Title="Article" Sortable="true" />
+            <PropertyColumn Property="@(a => a.Categorie)" Title="Catégorie" Sortable="true" />
+            <PropertyColumn Property="@(a => a.Prix)" Title="Prix (€)" Format="N2" Sortable="true" />
+            <TemplateColumn Title="Disponibilité" Sortable="true" SortBy="@(GridSort<Article>.ByDescending(a => a.EnStock))">
+                @if (context.EnStock)
+                {
+                    <span class="badge bg-success">En stock</span>
+                }
+                else
+                {
+                    <span class="badge bg-danger">Rupture</span>
+                }
+            </TemplateColumn>
+        </QuickGrid>
+    </div>
+
+    <div class="mt-2" style="max-width: 800px;">
+        <Paginator State="@pagination" />
+    </div>
+</ExempleViewer>
+
+@code {
+    private PaginationState pagination = new() { ItemsPerPage = 4 };
+
+    private List<Article> articles =
+    [
+        new(1, "Clé dynamométrique", "Outillage", 89.90m, true),
+        new(2, "Revue Technique Peugeot 208", "Livre", 34.50m, true),
+        new(3, "Huile moteur 5W30 (5L)", "Automobile", 42.00m, false),
+        new(4, "Valise diagnostic OBD2", "Outillage", 129.00m, true),
+        new(5, "Chargeur de batterie", "Automobile", 55.00m, true),
+        new(6, "Jeu de tournevis isolés", "Outillage", 29.90m, true),
+        new(7, "Guide de l'entretien auto", "Livre", 24.90m, false),
+        new(8, "Cric hydraulique 2T", "Automobile", 64.00m, true)
+    ];
+
+    public record Article(int Id, string Nom, string Categorie, decimal Prix, bool EnStock);
+}

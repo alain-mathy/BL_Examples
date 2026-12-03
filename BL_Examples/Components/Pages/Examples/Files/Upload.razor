@@ -1,0 +1,127 @@
+﻿@page "/examples/upload"
+@* @rendermode InteractiveServer *@
+@inject IWebHostEnvironment Env
+
+<ExempleViewer NomFichier="Upload.razor">
+    <h3>Exemple : Upload et Prévisualisation d'image</h3>
+
+    <div class="card p-4 shadow-sm" style="max-width: 600px;">
+        @* 1. Sélection de l'image *@
+        <div class="mb-3">
+            <label class="form-label fw-bold">Choisir une image (JPG, PNG, WebP - Max 2 Mo)</label>
+            <InputFile OnChange="HandleImageSelected" accept=".jpg,.jpeg,.png,.webp" class="form-control" />
+        </div>
+
+        @* Message d'erreur éventuel (taille ou format) *@
+        @if (!string.IsNullOrEmpty(erreur))
+        {
+            <div class="alert alert-danger py-2">@erreur</div>
+        }
+
+        @* 2. Prévisualisation en direct *@
+        @if (!string.IsNullOrEmpty(imagePreviewUrl))
+        {
+            <div class="mb-3 text-center border rounded p-3 bg-light">
+                <p class="small text-muted mb-2">
+                    <strong>@fichierSelectionne?.Name</strong> — @(fichierSelectionne?.Size / 1024) Ko
+                </p>
+                <img src="@imagePreviewUrl" alt="Aperçu" class="img-fluid rounded shadow-sm" style="max-height: 250px;" />
+            </div>
+
+            <div class="d-flex gap-2">
+                <button type="button" class="btn btn-success" @onclick="SauvegarderSurDisque" disabled="@enCours">
+                    @(enCours ? "Enregistrement..." : "Enregistrer sur le serveur")
+                </button>
+                <button type="button" class="btn btn-outline-secondary" @onclick="Reinitialiser">
+                    Effacer
+                </button>
+            </div>
+        }
+
+        @* Message de confirmation après sauvegarde *@
+        @if (!string.IsNullOrEmpty(cheminEnregistre))
+        {
+            <div class="alert alert-success mt-3 mb-0">
+                Image enregistrée avec succès dans : <code>@cheminEnregistre</code>
+            </div>
+        }
+    </div>
+</ExempleViewer>
+
+@code {
+    private const long TailleMaxOctets = 2 * 1024 * 1024; // 2 Mo
+
+    private IBrowserFile? fichierSelectionne;
+    private string? imagePreviewUrl;
+    private string? erreur;
+    private string? cheminEnregistre;
+    private bool enCours;
+
+    private async Task HandleImageSelected(InputFileChangeEventArgs e)
+    {
+        erreur = null;
+        cheminEnregistre = null;
+        imagePreviewUrl = null;
+        fichierSelectionne = e.File;
+
+        if (fichierSelectionne.Size > TailleMaxOctets)
+        {
+            erreur = "L'image dépasse la taille maximale autorisée de 2 Mo.";
+            fichierSelectionne = null;
+            return;
+        }
+
+        try
+        {
+            // Redimensionne l'image pour un aperçu rapide en mémoire (max 600x600 px)
+            var format = fichierSelectionne.ContentType;
+            var imageRedimensionnee = await fichierSelectionne.RequestImageFileAsync(format, 600, 600);
+
+            using var stream = imageRedimensionnee.OpenReadStream(TailleMaxOctets);
+            using var ms = new MemoryStream();
+            await stream.CopyToAsync(ms);
+
+            var base64 = Convert.ToBase64String(ms.ToArray());
+            imagePreviewUrl = $"data:{format};base64,{base64}";
+        }
+        catch (Exception ex)
+        {
+            erreur = $"Impossible de lire l'image : {ex.Message}";
+        }
+    }
+
+    private async Task SauvegarderSurDisque()
+    {
+        if (fichierSelectionne is null) return;
+
+        enCours = true;
+        try
+        {
+            // Crée le dossier wwwroot/uploads s'il n'existe pas encore
+            var dossierUploads = Path.Combine(Env.WebRootPath, "uploads");
+            Directory.CreateDirectory(dossierUploads);
+
+            // Génère un nom unique pour éviter d'écraser un fichier existant
+            var extension = Path.GetExtension(fichierSelectionne.Name);
+            var nomUnique = $"{Guid.NewGuid()}{extension}";
+            var cheminComplet = Path.Combine(dossierUploads, nomUnique);
+
+            await using var fs = new FileStream(cheminComplet, FileMode.Create);
+            await fichierSelectionne.OpenReadStream(TailleMaxOctets).CopyToAsync(fs);
+
+            cheminEnregistre = $"/uploads/{nomUnique}";
+        }
+        finally
+        {
+            enCours = false;
+        }
+    }
+
+    private void Reinitialiser()
+    {
+        fichierSelectionne = null;
+        imagePreviewUrl = null;
+        erreur = null;
+        cheminEnregistre = null;
+    }
+}

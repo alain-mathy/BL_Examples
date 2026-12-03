@@ -1,0 +1,102 @@
+﻿@page "/examples/parent-child"
+@* @rendermode InteractiveServer *@
+
+<ExempleViewer NomFichier="Parent.razor">
+    <h3>Exemple : Communication Parent ↔ Enfant</h3>
+    <p class="text-muted small mb-4">
+        Le <strong>Parent</strong> envoie les données via <code>[Parameter]</code> et écoute les actions de l'<strong>Enfant</strong> via <code>EventCallback</code>.
+    </p>
+
+    @* Notification de la dernière action reçue d'un enfant *@
+    <div class="alert alert-info d-flex justify-content-between align-items-center" style="max-width: 850px;">
+        <span>
+            <strong>Dernière action reçue :</strong> @(dernierMessage ?? "Aucune action pour le moment.")
+        </span>
+        <span class="badge bg-primary fs-6">Panier : @panier.Values.Sum() article(s)</span>
+    </div>
+
+    @* Grille des composants Enfants *@
+    <div class="row row-cols-1 row-cols-md-3 g-3" style="max-width: 850px;">
+        @foreach (var produit in produits)
+        {
+            <div class="col">
+                <Child Nom="@produit.Nom"
+                       Prix="@produit.Prix"
+                       OnAjouterAuPanier="GererAjoutPanier"
+                       OnSupprimer="() => GererSuppression(produit)" />
+            </div>
+        }
+    </div>
+
+    @* Message récapitulatif avec la/les sélections actuelles *@
+    @if (panier.Any())
+    {
+        <div class="alert alert-success mt-4" style="max-width: 850px;">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h6 class="alert-heading fw-bold mb-0">
+                    Sélection actuelle (@panier.Values.Sum() article(s))
+                </h6>
+                <button type="button" class="btn btn-sm btn-outline-danger" @onclick="ViderPanier">
+                    Vider la sélection
+                </button>
+            </div>
+            <hr class="my-2" />
+            <ul class="mb-2 small">
+                @foreach (var ligne in panier)
+                {
+                    var prixUnitaire = cataloguePrix.GetValueOrDefault(ligne.Key);
+                    <li>
+                        <strong>@ligne.Key</strong> × @ligne.Value
+                        <span class="text-muted">(@((prixUnitaire * ligne.Value).ToString("C2")))</span>
+                    </li>
+                }
+            </ul>
+            <div class="fw-bold text-end">
+                Total : @panier.Sum(l => cataloguePrix.GetValueOrDefault(l.Key) * l.Value).ToString("C2")
+            </div>
+        </div>
+    }
+</ExempleViewer>
+
+@code {
+    private string? dernierMessage;
+
+    // Dictionnaire : Nom du produit -> Quantité ajoutée
+    private Dictionary<string, int> panier = [];
+
+    private List<ProduitItem> produits =
+    [
+        new("Clé dynamométrique", 89.90m),
+        new("Valise diagnostic OBD2", 129.00m),
+        new("Chargeur de batterie", 55.00m)
+    ];
+
+    // Mémorise les prix même si une carte enfant est retirée de la liste affichée
+    private Dictionary<string, decimal> cataloguePrix = new()
+    {
+        ["Clé dynamométrique"] = 89.90m,
+        ["Valise diagnostic OBD2"] = 129.00m,
+        ["Chargeur de batterie"] = 55.00m
+    };
+
+    private void GererAjoutPanier(string nomProduitRecu)
+    {
+        panier[nomProduitRecu] = panier.GetValueOrDefault(nomProduitRecu) + 1;
+        dernierMessage = $"L'enfant « {nomProduitRecu} » a été ajouté à la sélection.";
+    }
+
+    private void GererSuppression(ProduitItem produit)
+    {
+        produits.Remove(produit);
+        panier.Remove(produit.Nom);
+        dernierMessage = $"L'enfant « {produit.Nom} » a été supprimé.";
+    }
+
+    private void ViderPanier()
+    {
+        panier.Clear();
+        dernierMessage = "La sélection a été vidée.";
+    }
+
+    public record ProduitItem(string Nom, decimal Prix);
+}

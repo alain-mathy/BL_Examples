@@ -1,0 +1,208 @@
+﻿@page "/exemples/pagination-quantite"
+
+<ExempleViewer NomFichier="Pagination_Quantite.razor">
+    <h3>Exemple : Pagination + Quantités commandées</h3>
+    <p class="text-muted small mb-3">
+        Les quantités saisies sur chaque page sont conservées et totalisées globalement.
+    </p>
+
+    @* RÉCAPITULATIF VISUEL DES ARTICLES AVEC QUANTITÉ > 0 (TOUTES PAGES CONFONDUES) *@
+    @if (ArticlesCommandes.Any())
+    {
+        <div class="border rounded p-2 mb-3 bg-white" style="max-height: 120px; overflow-y: auto;">
+            <div class="d-flex flex-wrap gap-1">
+                @foreach (var cmd in ArticlesCommandes)
+                {
+                    <span class="badge bg-success d-inline-flex align-items-center gap-1">
+                        #@cmd.Id @cmd.Nom : <strong>@cmd.Quantite</strong>
+                        <button type="button"
+                                class="btn-close btn-close-white"
+                                style="font-size: 0.55rem;"
+                                title="Remettre à 0"
+                                @onclick="() => cmd.Quantite = 0">
+                        </button>
+                    </span>
+                }
+            </div>
+        </div>
+    }
+
+    <div style="max-width: 800px;">
+        @* RÉCAPITULATIF GLOBAL DE LA COMMANDE *@
+        <div class="d-flex justify-content-between align-items-center bg-dark text-white rounded px-3 py-2 mb-3">
+            <span class="small">
+                Articles différents commandés : <strong>@tousLesElements.Count(x => x.Quantite > 0)</strong> |
+                Total pièces : <strong class="text-warning">@tousLesElements.Sum(x => x.Quantite)</strong>
+            </span>
+
+            <button type="button"
+                    class="btn btn-sm btn-outline-light"
+                    disabled="@(tousLesElements.Sum(x => x.Quantite) == 0)"
+                    @onclick="ReinitialiserTout">
+                Remettre tout à 0
+            </button>
+        </div>
+
+        @* BARRE SUPÉRIEURE : INFO + SÉLECTEUR TAILLE DE PAGE *@
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <span class="text-muted small">
+                Affichage de <strong>@IndexDebut</strong> à <strong>@IndexFin</strong> sur <strong>@tousLesElements.Count</strong> éléments
+            </span>
+
+            <div class="d-flex align-items-center gap-2">
+                <label class="form-label mb-0 small text-muted">Par page :</label>
+                <select class="form-select form-select-sm" style="width: auto;" value="@taillePage" @onchange="ChangerTaillePage">
+                    <option value="5">5</option>
+                    <option value="10">10</option>
+                    <option value="20">20</option>
+                </select>
+            </div>
+        </div>
+
+        @* TABLEAU PAGINÉ AVEC QUANTITÉS *@
+        <table class="table table-bordered table-hover table-sm align-middle mb-3">
+            <thead class="table-dark">
+                <tr>
+                    <th style="width: 60px;">#</th>
+                    <th>Article</th>
+                    <th>Emplacement</th>
+                    <th class="text-end">Stock</th>
+                    <th class="text-center" style="width: 150px;">Quantité</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in ElementsPages)
+                {
+                    <tr class="@(item.Quantite > 0 ? "table-success" : "")">
+                        <td class="text-muted">@item.Id</td>
+                        <td class="fw-bold">@item.Nom</td>
+                        <td>@item.Emplacement</td>
+                        <td class="text-end">
+                            <span class="badge @(item.Stock > 5 ? "bg-success" : "bg-warning text-dark")">
+                                @item.Stock
+                            </span>
+                        </td>
+                        <td>
+                            <div class="input-group input-group-sm justify-content-center">
+                                <button type="button"
+                                        class="btn btn-outline-secondary fw-bold"
+                                        disabled="@(item.Quantite <= 0)"
+                                        @onclick="() => ModifierQte(item, item.Quantite - 1)">
+                                    −
+                                </button>
+
+                                <input type="number"
+                                       class="form-control text-center fw-bold"
+                                       style="max-width: 55px;"
+                                       min="0"
+                                       max="@item.Stock"
+                                       value="@item.Quantite"
+                                       @onchange="(e) => SaisirQte(item, e)" />
+
+                                <button type="button"
+                                        class="btn btn-outline-secondary fw-bold"
+                                        disabled="@(item.Quantite >= item.Stock)"
+                                        @onclick="() => ModifierQte(item, item.Quantite + 1)">
+                                    +
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+
+        @* CONTRÔLES DE PAGINATION *@
+        <nav aria-label="Navigation des pages" class="d-flex justify-content-between align-items-center">
+            <span class="small text-muted">
+                Page <strong>@pageActuelle</strong> / <strong>@TotalPages</strong>
+            </span>
+
+            <ul class="pagination pagination-sm mb-0">
+                <li class="page-item @(pageActuelle == 1 ? "disabled" : "")">
+                    <button type="button" class="page-link" @onclick="() => AllerAPage(1)">«</button>
+                </li>
+                <li class="page-item @(pageActuelle == 1 ? "disabled" : "")">
+                    <button type="button" class="page-link" @onclick="() => AllerAPage(pageActuelle - 1)">Précédent</button>
+                </li>
+
+                @for (int i = 1; i <= TotalPages; i++)
+                {
+                    var numeroPage = i;
+                    <li class="page-item @(numeroPage == pageActuelle ? "active" : "")">
+                        <button type="button" class="page-link" @onclick="() => AllerAPage(numeroPage)">
+                            @numeroPage
+                        </button>
+                    </li>
+                }
+
+                <li class="page-item @(pageActuelle == TotalPages ? "disabled" : "")">
+                    <button type="button" class="page-link" @onclick="() => AllerAPage(pageActuelle + 1)">Suivant</button>
+                </li>
+                <li class="page-item @(pageActuelle == TotalPages ? "disabled" : "")">
+                    <button type="button" class="page-link" @onclick="() => AllerAPage(TotalPages)">»</button>
+                </li>
+            </ul>
+        </nav>
+    </div>
+</ExempleViewer>
+
+@code {
+    private List<ArticleCommande> tousLesElements = [];
+    private int pageActuelle = 1;
+    private int taillePage = 5;
+
+    private int TotalPages => Math.Max(1, (int)Math.Ceiling((double)tousLesElements.Count / taillePage));
+    private IEnumerable<ArticleCommande> ElementsPages => tousLesElements.Skip((pageActuelle - 1) * taillePage).Take(taillePage);
+    private int IndexDebut => tousLesElements.Count == 0 ? 0 : ((pageActuelle - 1) * taillePage) + 1;
+    private int IndexFin => Math.Min(pageActuelle * taillePage, tousLesElements.Count);
+    private IEnumerable<ArticleCommande> ArticlesCommandes => tousLesElements
+        .Where(x => x.Quantite > 0);
+
+
+    protected override void OnInitialized()
+    {
+        tousLesElements = Enumerable.Range(1, 37)
+            .Select(i => new ArticleCommande(i, $"Pièce détachée #{i:D3}", $"Allée {(char)('A' + (i % 4))} - Rayon {(i % 8) + 1}", (i * 3) % 25 + 1))
+            .ToList();
+    }
+
+    private void ModifierQte(ArticleCommande item, int nouvelleQte)
+    {
+        item.Quantite = Math.Clamp(nouvelleQte, 0, item.Stock);
+    }
+
+    private void SaisirQte(ArticleCommande item, ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int val))
+        {
+            ModifierQte(item, val);
+        }
+    }
+
+    private void ReinitialiserTout()
+    {
+        foreach (var item in tousLesElements)
+            item.Quantite = 0;
+    }
+
+    private void AllerAPage(int page) => pageActuelle = Math.Clamp(page, 1, TotalPages);
+
+    private void ChangerTaillePage(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out int nouvelleTaille))
+        {
+            taillePage = nouvelleTaille;
+            pageActuelle = 1;
+        }
+    }
+
+    public class ArticleCommande(int id, string nom, string emplacement, int stock)
+    {
+        public int Id { get; } = id;
+        public string Nom { get; } = nom;
+        public string Emplacement { get; } = emplacement;
+        public int Stock { get; } = stock;
+        public int Quantite { get; set; }
+    }
+}

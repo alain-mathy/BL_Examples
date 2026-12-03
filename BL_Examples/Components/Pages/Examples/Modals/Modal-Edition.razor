@@ -1,0 +1,185 @@
+﻿@page "/examples/modal-edition"
+@* @rendermode InteractiveServer *@
+@using System.ComponentModel.DataAnnotations
+
+<ExempleViewer NomFichier="Modal-Edition.razor">
+    <h3>Exemple : Modale d'édition (Ajout &amp; Modification)</h3>
+
+    <div class="mb-3">
+        <button type="button" class="btn btn-primary" @onclick="OuvrirAjout">
+            + Nouvel article
+        </button>
+    </div>
+
+    @* Tableau des articles *@
+    <div class="card shadow-sm" style="max-width: 700px;">
+        <table class="table table-striped table-hover mb-0 align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>ID</th>
+                    <th>Nom</th>
+                    <th>Catégorie</th>
+                    <th>Prix (€)</th>
+                    <th class="text-end">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var article in articles)
+                {
+                    <tr>
+                        <td>@article.Id</td>
+                        <td><strong>@article.Nom</strong></td>
+                        <td>@article.Categorie</td>
+                        <td>@article.Prix.ToString("N2")</td>
+                        <td class="text-end">
+                            <button type="button" class="btn btn-sm btn-outline-primary" @onclick="() => OuvrirModification(article)">
+                                Modifier
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @* MODALE D'ÉDITION (Ajout ou Modification) *@
+    @if (formModel is not null)
+    {
+        <div class="modal fade show d-block" style="background-color: rgba(0, 0, 0, 0.5);" tabindex="-1">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content shadow">
+                    <EditForm Model="formModel" OnValidSubmit="Enregistrer">
+                        <DataAnnotationsValidator />
+
+                        <div class="modal-header bg-primary text-white">
+                            <h5 class="modal-title">
+                                @(formModel.Id == 0 ? "Ajouter un article" : $"Modifier l'article #{formModel.Id}")
+                            </h5>
+                            <button type="button" class="btn-close btn-close-white" @onclick="FermerModale"></button>
+                        </div>
+
+                        <div class="modal-body">
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Nom *</label>
+                                <InputText @bind-Value="formModel.Nom" class="form-control" />
+                                <ValidationMessage For="() => formModel.Nom" class="text-danger small" />
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Catégorie *</label>
+                                <InputSelect @bind-Value="formModel.Categorie" class="form-select">
+                                    <option value="">-- Choisir --</option>
+                                    <option value="Outillage">Outillage</option>
+                                    <option value="Livre">Livre</option>
+                                    <option value="Automobile">Automobile</option>
+                                </InputSelect>
+                                <ValidationMessage For="() => formModel.Categorie" class="text-danger small" />
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label fw-bold">Prix (€) *</label>
+                                <InputNumber @bind-Value="formModel.Prix" class="form-control" />
+                                <ValidationMessage For="() => formModel.Prix" class="text-danger small" />
+                            </div>
+                        </div>
+
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" @onclick="FermerModale">
+                                Annuler
+                            </button>
+                            <button type="submit" class="btn btn-success">
+                                Enregistrer
+                            </button>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    }
+</ExempleViewer>
+
+@code {
+    private List<Article> articles =
+    [
+        new() { Id = 1, Nom = "Clé dynamométrique", Categorie = "Outillage", Prix = 89.90m },
+        new() { Id = 2, Nom = "Revue Technique Peugeot 208", Categorie = "Livre", Prix = 34.50m },
+        new() { Id = 3, Nom = "Valise diagnostic OBD2", Categorie = "Outillage", Prix = 129.00m }
+    ];
+
+    private ArticleForm? formModel;
+
+    private void OuvrirAjout()
+    {
+        formModel = new ArticleForm(); // Id = 0 -> Mode Création
+    }
+
+    private void OuvrirModification(Article article)
+    {
+        // On copie les valeurs dans un objet dédié pour que "Annuler" n'altère pas la ligne du tableau
+        formModel = new ArticleForm
+        {
+            Id = article.Id,
+            Nom = article.Nom,
+            Categorie = article.Categorie,
+            Prix = article.Prix
+        };
+    }
+
+    private void FermerModale()
+    {
+        formModel = null;
+    }
+
+    private void Enregistrer()
+    {
+        if (formModel is null) return;
+
+        if (formModel.Id == 0)
+        {
+            // Ajout
+            var nouvelId = articles.Any() ? articles.Max(a => a.Id) + 1 : 1;
+            articles.Add(new Article
+            {
+                Id = nouvelId,
+                Nom = formModel.Nom,
+                Categorie = formModel.Categorie,
+                Prix = formModel.Prix
+            });
+        }
+        else
+        {
+            // Modification
+            var existant = articles.FirstOrDefault(a => a.Id == formModel.Id);
+            if (existant is not null)
+            {
+                existant.Nom = formModel.Nom;
+                existant.Categorie = formModel.Categorie;
+                existant.Prix = formModel.Prix;
+            }
+        }
+
+        formModel = null;
+    }
+
+    public class Article
+    {
+        public int Id { get; set; }
+        public string Nom { get; set; } = "";
+        public string Categorie { get; set; } = "";
+        public decimal Prix { get; set; }
+    }
+
+    public class ArticleForm
+    {
+        public int Id { get; set; }
+
+        [Required(ErrorMessage = "Le nom est obligatoire.")]
+        public string Nom { get; set; } = "";
+
+        [Required(ErrorMessage = "La catégorie est obligatoire.")]
+        public string Categorie { get; set; } = "";
+
+        [Range(0.01, 10000, ErrorMessage = "Le prix doit être supérieur à 0.")]
+        public decimal Prix { get; set; }
+    }
+}

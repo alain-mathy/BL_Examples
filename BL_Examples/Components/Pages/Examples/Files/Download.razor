@@ -1,0 +1,88 @@
+﻿@page "/examples/download"
+@* @rendermode InteractiveServer *@
+@using System.Text
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject IWebHostEnvironment Env
+
+<ExempleViewer NomFichier="Download.razor">
+    <h3>Exemple : Téléchargement de fichiers (Download)</h3>
+
+    <div class="card p-4 shadow-sm" style="max-width: 600px;">
+        <h5 class="mb-3">1. Générer et télécharger un fichier CSV depuis C#</h5>
+        <p class="text-muted small">
+            Génère un fichier <code>export-articles.csv</code> en mémoire et déclenche le téléchargement dans le navigateur.
+        </p>
+        <div class="mb-4">
+            <button class="btn btn-primary" @onclick="TelechargerCsv">
+                Télécharger le CSV
+            </button>
+        </div>
+
+        <hr />
+
+        <h5 class="mb-3">2. Télécharger un fichier existant sur le serveur</h5>
+        <p class="text-muted small">
+            Lit un fichier depuis <code>wwwroot/</code> (ou le crée automatiquement pour la démo) et le télécharge.
+        </p>
+        <div>
+            <button class="btn btn-outline-success" @onclick="TelechargerFichierServeur">
+                Télécharger le fichier texte
+            </button>
+        </div>
+    </div>
+</ExempleViewer>
+
+@code {
+    private IJSObjectReference? jsModule;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            jsModule = await JS.InvokeAsync<IJSObjectReference>(
+                "import", "./Components/Pages/Examples/Files/Download.razor.js");
+        }
+    }
+
+    private async Task TelechargerCsv()
+    {
+        if (jsModule is null) return;
+
+        var sb = new StringBuilder();
+        sb.AppendLine("Id;Nom;Prix");
+        sb.AppendLine("1;Clé dynamométrique;89.90");
+        sb.AppendLine("2;Revue Technique;34.50");
+        sb.AppendLine("3;Valise OBD2;129.00");
+
+        var bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
+        using var stream = new MemoryStream(bytes);
+
+        using var streamRef = new DotNetStreamReference(stream);
+        await jsModule.InvokeVoidAsync("downloadFileFromStream", "export-articles.csv", streamRef);
+    }
+
+    private async Task TelechargerFichierServeur()
+    {
+        if (jsModule is null) return;
+
+        var cheminFichier = Path.Combine(Env.WebRootPath, "exemple-doc.txt");
+
+        if (!File.Exists(cheminFichier))
+        {
+            await File.WriteAllTextAsync(cheminFichier, $"Document généré le {DateTime.Now:dd/MM/yyyy HH:mm:ss}");
+        }
+
+        await using var fileStream = File.OpenRead(cheminFichier);
+        using var streamRef = new DotNetStreamReference(fileStream);
+        await jsModule.InvokeVoidAsync("downloadFileFromStream", "document-serveur.txt", streamRef);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (jsModule is not null)
+        {
+            await jsModule.DisposeAsync();
+        }
+    }
+}

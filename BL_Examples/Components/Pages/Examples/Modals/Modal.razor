@@ -1,0 +1,105 @@
+﻿@page "/examples/modal"
+@* @rendermode InteractiveServer *@
+
+<ExempleViewer NomFichier="Modal.razor">
+    <h3>Exemple : Modale de confirmation (sans JavaScript)</h3>
+
+    @* Liste d'articles avec bouton Supprimer *@
+    <div class="card shadow-sm" style="max-width: 600px;">
+        <ul class="list-group list-group-flush">
+            @foreach (var article in articles)
+            {
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                    <span>
+                        <strong>@article.Nom</strong>
+                        <span class="text-muted ms-2">(@article.Prix.ToString("C2"))</span>
+                    </span>
+                    <button class="btn btn-sm btn-outline-danger" @onclick="() => OuvrirConfirmation(article)">
+                        Supprimer
+                    </button>
+                </li>
+            }
+
+            @if (!articles.Any())
+            {
+                <li class="list-group-item text-center text-muted py-3">
+                    Tous les articles ont été supprimés.
+                </li>
+            }
+        </ul>
+    </div>
+
+    @* Message de retour après action *@
+    @if (!string.IsNullOrEmpty(messageInfo))
+    {
+        <div class="alert alert-info mt-3" style="max-width: 600px;">
+            @messageInfo
+        </div>
+    }
+
+    @* MODALE BOOTSTRAP CONTRÔLÉE PAR C# *@
+    @if (articleASupprimer is not null)
+    {
+        <div class="modal fade show d-block" style="background-color: rgba(0, 0, 0, 0.5);" tabindex="-1">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content shadow">
+                    <div class="modal-header bg-danger text-white">
+                        <h5 class="modal-title">Confirmer la suppression</h5>
+                        <button type="button" class="btn-close btn-close-white" @onclick="FermerModale"></button>
+                    </div>
+
+                    <div class="modal-body">
+                        <p class="mb-0">
+                            Voulez-vous vraiment supprimer l'article <strong>@articleASupprimer.Nom</strong> ?
+                        </p>
+                        <small class="text-muted">Cette action est irréversible.</small>
+                    </div>
+
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" @onclick="FermerModale">
+                            Annuler
+                        </button>
+                        <button type="button" class="btn btn-danger" @onclick="ConfirmerSuppression">
+                            Oui, supprimer
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</ExempleViewer>
+
+@code {
+    private List<Article> articles =
+    [
+        new(1, "Clé dynamométrique", 89.90m),
+        new(2, "Revue Technique Peugeot 208", 34.50m),
+        new(3, "Valise diagnostic OBD2", 129.00m)
+    ];
+
+    private Article? articleASupprimer;
+    private string? messageInfo;
+
+    private void OuvrirConfirmation(Article article)
+    {
+        articleASupprimer = article;
+        messageInfo = null;
+    }
+
+    private void FermerModale()
+    {
+        articleASupprimer = null;
+    }
+
+    private void ConfirmerSuppression()
+    {
+        if (articleASupprimer is not null)
+        {
+            articles.Remove(articleASupprimer);
+            messageInfo = $"L'article « {articleASupprimer.Nom} » a bien été supprimé.";
+            articleASupprimer = null;
+        }
+    }
+
+    public record Article(int Id, string Nom, decimal Prix);
+}

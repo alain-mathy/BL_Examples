@@ -1,0 +1,119 @@
+﻿@page "/examples/drag-drop"
+@* @rendermode InteractiveServer *@
+
+<ExempleViewer NomFichier="Dragdrop.razor">
+    <h3>Exemple : Drag &amp; Drop (Tableau Kanban sans JavaScript)</h3>
+    <p class="text-muted small mb-4">Glissez une carte d'une colonne à l'autre pour changer son statut :</p>
+
+    <div class="row g-3" style="max-width: 950px;">
+        @foreach (var statut in statuts)
+        {
+            var tachesColonne = taches.Where(t => t.Statut == statut.Code).ToList();
+            var estSurvolee = colonneSurvolee == statut.Code;
+
+            <div class="col-md-4">
+                <div class="card shadow-sm h-100 @(estSurvolee ? "border-primary border-2" : "")"
+                     @ondragover:preventDefault
+                     @ondragenter="() => colonneSurvolee = statut.Code"
+                     @ondrop="() => DeposerDansColonne(statut.Code)">
+
+                    <div class="card-header @statut.CssHeader text-white d-flex justify-content-between align-items-center">
+                        <strong>@statut.Titre</strong>
+                        <span class="badge bg-light text-dark">@tachesColonne.Count</span>
+                    </div>
+
+                    <div class="card-body bg-light" style="min-height: 260px;">
+                        @foreach (var tache in tachesColonne)
+                        {
+                            <div class="card mb-2 shadow-sm @(tacheEnCoursDeGlissement == tache ? "opacity-50" : "")"
+                                 style="cursor: grab;"
+                                 draggable="true"
+                                 @ondragstart="() => DemarrerGlissement(tache)"
+                                 @ondragend="TerminerGlissement"
+                                 @ondragover:preventDefault
+                                 @ondrop="() => DeposerSurCarte(tache)"
+                                 @ondrop:stopPropagation="true">
+                                <div class="card-body p-2">
+                                    <div class="fw-bold small">@tache.Titre</div>
+                                    <small class="text-muted">@tache.Description</small>
+                                </div>
+                            </div>
+                        }
+
+                        @if (!tachesColonne.Any())
+                        {
+                            <div class="text-center text-muted small py-5 border border-dashed rounded">
+                                Déposez une tâche ici
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</ExempleViewer>
+
+@code {
+    private TacheItem? tacheEnCoursDeGlissement;
+    private string? colonneSurvolee;
+
+    private List<ColonneStatut> statuts =
+    [
+        new("AFaire", "À faire", "bg-secondary"),
+        new("EnCours", "En cours", "bg-primary"),
+        new("Termine", "Terminé", "bg-success")
+    ];
+
+    private List<TacheItem> taches =
+    [
+        new(1, "Créer le formulaire", "Inputs et validation", "AFaire"),
+        new(2, "Tester QuickGrid", "Tri et pagination", "AFaire"),
+        new(3, "Ajouter les Toasts", "Notifications auto", "EnCours"),
+        new(4, "Configurer le projet", "Mode InteractiveServer", "Termine")
+    ];
+
+    private void DemarrerGlissement(TacheItem tache)
+    {
+        tacheEnCoursDeGlissement = tache;
+    }
+
+    private void DeposerDansColonne(string nouveauStatut)
+    {
+        if (tacheEnCoursDeGlissement is not null)
+        {
+            tacheEnCoursDeGlissement.Statut = nouveauStatut;
+            tacheEnCoursDeGlissement = null;
+        }
+        colonneSurvolee = null;
+    }
+
+    private void TerminerGlissement()
+    {
+        tacheEnCoursDeGlissement = null;
+        colonneSurvolee = null;
+    }
+
+    private void DeposerSurCarte(TacheItem carteCible)
+    {
+        if (tacheEnCoursDeGlissement is null || tacheEnCoursDeGlissement == carteCible) return;
+
+        taches.Remove(tacheEnCoursDeGlissement);
+        tacheEnCoursDeGlissement.Statut = carteCible.Statut;
+
+        var indexCible = taches.IndexOf(carteCible);
+        taches.Insert(indexCible, tacheEnCoursDeGlissement);
+
+        tacheEnCoursDeGlissement = null;
+        colonneSurvolee = null;
+    }
+
+    public record ColonneStatut(string Code, string Titre, string CssHeader);
+
+    public class TacheItem(int id, string titre, string description, string statut)
+    {
+        public int Id { get; set; } = id;
+        public string Titre { get; set; } = titre;
+        public string Description { get; set; } = description;
+        public string Statut { get; set; } = statut;
+    }
+}

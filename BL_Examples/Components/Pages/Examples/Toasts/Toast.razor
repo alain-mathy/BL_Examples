@@ -1,0 +1,71 @@
+﻿@page "/examples/toast"
+@* @rendermode InteractiveServer *@
+
+<ExempleViewer NomFichier="Toast.razor">
+    <h3>Exemple : Notifications Toasts (sans JavaScript)</h3>
+
+    <p class="text-muted">Cliquez sur un bouton pour afficher une notification temporaire (disparaît après 3 secondes) :</p>
+
+    @* Boutons de déclenchement *@
+    <div class="d-flex flex-wrap gap-2">
+        <button class="btn btn-success" @onclick='() => AfficherToast("Succès", "Enregistrement effectué avec succès !", "bg-success")'>
+            Toast Succès
+        </button>
+
+        <button class="btn btn-danger" @onclick='() => AfficherToast("Erreur", "Impossible de supprimer cet élément.", "bg-danger")'>
+            Toast Erreur
+        </button>
+
+        <button class="btn btn-warning" @onclick='() => AfficherToast("Attention", "Le stock est presque épuisé.", "bg-warning text-dark")'>
+            Toast Avertissement
+        </button>
+
+        <button class="btn btn-info text-white" @onclick='() => AfficherToast("Information", "Nouvelle mise à jour disponible.", "bg-info text-white")'>
+            Toast Info
+        </button>
+    </div>
+
+    @* CONTENEUR DES TOASTS (En bas à droite de l'écran) *@
+    <div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1055;">
+        @foreach (var toast in toasts)
+        {
+            <div class="toast show shadow mb-2" role="alert">
+                <div class="toast-header @toast.CssCouleur @(toast.CssCouleur.Contains("text-dark") ? "" : "text-white")">
+                    <strong class="me-auto">@toast.Titre</strong>
+                    <small>@toast.Heure</small>
+                    <button type="button"
+                            class="btn-close @(toast.CssCouleur.Contains("text-dark") ? "" : "btn-close-white")"
+                            @onclick="() => FermerToast(toast)">
+                    </button>
+                </div>
+                <div class="toast-body bg-white">
+                    @toast.Message
+                </div>
+            </div>
+        }
+    </div>
+</ExempleViewer>
+
+@code {
+    private List<ToastItem> toasts = [];
+
+    private async Task AfficherToast(string titre, string message, string cssCouleur)
+    {
+        var toast = new ToastItem(Guid.NewGuid(), titre, message, cssCouleur, DateTime.Now.ToString("HH:mm:ss"));
+        toasts.Add(toast);
+
+        // Disparition automatique après 3 secondes
+        await Task.Delay(3000);
+        FermerToast(toast);
+    }
+
+    private void FermerToast(ToastItem toast)
+    {
+        if (toasts.Remove(toast))
+        {
+            StateHasChanged();
+        }
+    }
+
+    public record ToastItem(Guid Id, string Titre, string Message, string CssCouleur, string Heure);
+}

@@ -1,0 +1,270 @@
+﻿@page "/exemples/profile"
+@using System.ComponentModel.DataAnnotations
+
+<ExempleViewer NomFichier="Profile.razor">
+    <div class="container-fluid py-2" style="max-width: 850px;">
+        @* EN-TÊTE DU PROFIL AVEC AVATAR INITIALES EN DIRECT *@
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-body p-4 d-flex flex-wrap align-items-center gap-3">
+                <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center fw-bold fs-4 flex-shrink-0"
+                     style="width: 64px; height: 64px;">
+                    @Initiales
+                </div>
+                <div class="flex-grow-1">
+                    <h4 class="fw-bold mb-0">@profil.Prenom @profil.Nom</h4>
+                    <div class="text-muted small">@profil.Email • <span class="badge bg-light text-dark border">@profil.Fonction</span></div>
+                </div>
+                <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2">
+                    Compte actif
+                </span>
+            </div>
+        </div>
+
+        <div class="row g-4">
+            @* CARTE 1 : INFORMATIONS DU PROFIL *@
+            <div class="col-lg-6">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-header bg-dark text-white fw-bold small py-2">
+                        👤 Informations personnelles
+                    </div>
+                    <div class="card-body p-4">
+                        @if (profilSauvegarde)
+                        {
+                            <div class="alert alert-success py-2 small">
+                                ✓ Profil mis à jour avec succès !
+                            </div>
+                        }
+
+                        <EditForm Model="@profil" OnValidSubmit="SauvegarderProfil" FormName="ProfilForm">
+                            <DataAnnotationsValidator />
+
+                            <div class="row g-3 mb-3">
+                                <div class="col-sm-6">
+                                    <label class="form-label small fw-bold">Prénom</label>
+                                    <InputText @bind-Value="profil.Prenom" class="form-control" />
+                                    <ValidationMessage For="@(() => profil.Prenom)" class="text-danger small" />
+                                </div>
+                                <div class="col-sm-6">
+                                    <label class="form-label small fw-bold">Nom</label>
+                                    <InputText @bind-Value="profil.Nom" class="form-control" />
+                                    <ValidationMessage For="@(() => profil.Nom)" class="text-danger small" />
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold">Adresse e-mail</label>
+                                <InputText @bind-Value="profil.Email" type="email" class="form-control" />
+                                <ValidationMessage For="@(() => profil.Email)" class="text-danger small" />
+                            </div>
+
+                            <div class="row g-3 mb-4">
+                                <div class="col-sm-6">
+                                    <label class="form-label small fw-bold">Téléphone</label>
+                                    <InputText @bind-Value="profil.Telephone" class="form-control" placeholder="+32 470 00 00 00" />
+                                </div>
+                                <div class="col-sm-6">
+                                    <label class="form-label small fw-bold">Fonction</label>
+                                    <InputSelect @bind-Value="profil.Fonction" class="form-select">
+                                        <option value="Développeur">Développeur</option>
+                                        <option value="Chef de projet">Chef de projet</option>
+                                        <option value="Administrateur">Administrateur</option>
+                                        <option value="Technicien">Technicien</option>
+                                    </InputSelect>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn btn-primary w-100 fw-bold" disabled="@enChargementProfil">
+                                @if (enChargementProfil)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-2"></span>
+                                    <span>Enregistrement...</span>
+                                }
+                                else
+                                {
+                                    <span>Enregistrer le profil</span>
+                                }
+                            </button>
+                        </EditForm>
+                    </div>
+                </div>
+            </div>
+
+            @* CARTE 2 : CHANGEMENT DE MOT DE PASSE *@
+            <div class="col-lg-6">
+                <div class="card shadow-sm border-0 h-100">
+                    <div class="card-header bg-dark text-white fw-bold small py-2">
+                        🔐 Sécurité &amp; Mot de passe
+                    </div>
+                    <div class="card-body p-4">
+                        @if (!string.IsNullOrEmpty(erreurMdp))
+                        {
+                            <div class="alert alert-danger py-2 small">@erreurMdp</div>
+                        }
+
+                        @if (mdpModifie)
+                        {
+                            <div class="alert alert-success py-2 small">
+                                ✓ Mot de passe modifié avec succès !
+                            </div>
+                        }
+
+                        <EditForm Model="@securite" OnValidSubmit="ChangerMotDePasse" FormName="PasswordForm">
+                            <DataAnnotationsValidator />
+
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold">Mot de passe actuel</label>
+                                <div class="input-group">
+                                    <InputText @bind-Value="securite.MotDePasseActuel"
+                                               type="@(afficherMdp ? "text" : "password")"
+                                               class="form-control"
+                                               placeholder="••••••••" />
+                                    <button type="button"
+                                            class="btn btn-outline-secondary"
+                                            @onclick="() => afficherMdp = !afficherMdp">
+                                        @(afficherMdp ? "🙈" : "👁️")
+                                    </button>
+                                </div>
+                                <ValidationMessage For="@(() => securite.MotDePasseActuel)" class="text-danger small" />
+                                <div class="form-text" style="font-size: 0.75rem;">
+                                    Astuce démo : utilisez <code>Secret123</code> (toute autre valeur simule une erreur).
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold">Nouveau mot de passe</label>
+                                <input type="@(afficherMdp ? "text" : "password")"
+                                       class="form-control"
+                                       placeholder="Minimum 8 caractères"
+                                       value="@securite.NouveauMotDePasse"
+                                       @oninput="(e) => securite.NouveauMotDePasse = e.Value?.ToString() ?? string.Empty" />
+
+                                @if (!string.IsNullOrEmpty(securite.NouveauMotDePasse))
+                                {
+                                    var force = CalculerForce(securite.NouveauMotDePasse);
+                                    <div class="progress mt-2" style="height: 5px;">
+                                        <div class="progress-bar @force.Css" style="width: @force.Pct%"></div>
+                                    </div>
+                                    <small class="text-muted" style="font-size: 0.75rem;">Robustesse : <strong>@force.Libelle</strong></small>
+                                }
+                                <ValidationMessage For="@(() => securite.NouveauMotDePasse)" class="text-danger small d-block" />
+                            </div>
+
+                            <div class="mb-4">
+                                <label class="form-label small fw-bold">Confirmer le nouveau mot de passe</label>
+                                <InputText @bind-Value="securite.ConfirmationNouveauMdp"
+                                           type="@(afficherMdp ? "text" : "password")"
+                                           class="form-control"
+                                           placeholder="Répétez le nouveau mot de passe" />
+                                <ValidationMessage For="@(() => securite.ConfirmationNouveauMdp)" class="text-danger small" />
+                            </div>
+
+                            <button type="submit" class="btn btn-warning w-100 fw-bold" disabled="@enChargementMdp">
+                                @if (enChargementMdp)
+                                {
+                                    <span class="spinner-border spinner-border-sm me-2"></span>
+                                    <span>Mise à jour...</span>
+                                }
+                                else
+                                {
+                                    <span class="spinner-border spinner-border-sm me-2"></span>
+                                    <span>Mise à jour...</span>
+                                }
+                            </button>
+                        </EditForm>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</ExempleViewer>
+
+
+
+
+
+
+@code {
+    private ProfilModel profil = new();
+    private SecuriteModel securite = new();
+    private bool afficherMdp;
+    private bool enChargementProfil;
+    private bool profilSauvegarde;
+    private bool enChargementMdp;
+    private bool mdpModifie;
+    private string? erreurMdp;
+    private string Initiales
+    {
+        get
+        {
+            var p = string.IsNullOrWhiteSpace(profil.Prenom) ? "" : profil.Prenom.Trim()[0].ToString().ToUpper();
+            var n = string.IsNullOrWhiteSpace(profil.Nom) ? "" : profil.Nom.Trim()[0].ToString().ToUpper();
+            return string.IsNullOrEmpty(p + n) ? "?" : p + n;
+        }
+    }
+    private async Task SauvegarderProfil()
+    {
+        profilSauvegarde = false;
+        enChargementProfil = true;
+        await Task.Delay(500);
+        enChargementProfil = false;
+        profilSauvegarde = true;
+    }
+    private async Task ChangerMotDePasse()
+    {
+        erreurMdp = null;
+        mdpModifie = false;
+        enChargementMdp = true;
+        await Task.Delay(500);
+        enChargementMdp = false;
+        if (securite.MotDePasseActuel != "Secret123")
+        {
+            erreurMdp = "Le mot de passe actuel est incorrect.";
+            return;
+        }
+        if (securite.NouveauMotDePasse == securite.MotDePasseActuel)
+        {
+            erreurMdp = "Le nouveau mot de passe doit être différent de l'ancien.";
+            return;
+        }
+        mdpModifie = true;
+        securite = new SecuriteModel();
+    }
+    private static (int Pct, string Libelle, string Css) CalculerForce(string mdp)
+    {
+        int score = 0;
+        if (mdp.Length >= 8) score++;
+        if (mdp.Any(char.IsUpper)) score++;
+        if (mdp.Any(char.IsDigit)) score++;
+        if (mdp.Any(ch => !char.IsLetterOrDigit(ch))) score++;
+        return score switch
+        {
+            <= 1 => (25, "Faible", "bg-danger"),
+            2 => (50, "Moyenne", "bg-warning"),
+            3 => (75, "Bonne", "bg-info"),
+            _ => (100, "Excellente", "bg-success")
+        };
+    }
+    public class ProfilModel
+    {
+        [Required(ErrorMessage = "Le prénom est obligatoire.")]
+        public string Prenom { get; set; } = "Jean";
+        [Required(ErrorMessage = "Le nom est obligatoire.")]
+        public string Nom { get; set; } = "Dupont";
+        [Required(ErrorMessage = "L'adresse e-mail est obligatoire.")]
+        [EmailAddress(ErrorMessage = "Format d'e-mail invalide.")]
+        public string Email { get; set; } = "jean.dupont@entreprise.be";
+        public string Telephone { get; set; } = "+32 470 12 34 56";
+        public string Fonction { get; set; } = "Développeur";
+    }
+    public class SecuriteModel
+    {
+        [Required(ErrorMessage = "Le mot de passe actuel est obligatoire.")]
+        public string MotDePasseActuel { get; set; } = "";
+        [Required(ErrorMessage = "Le nouveau mot de passe est obligatoire.")]
+        [MinLength(8, ErrorMessage = "Minimum 8 caractères.")]
+        public string NouveauMotDePasse { get; set; } = "";
+        [Required(ErrorMessage = "Veuillez confirmer le nouveau mot de passe.")]
+        [Compare(nameof(NouveauMotDePasse), ErrorMessage = "Les deux mots de passe ne correspondent pas.")]
+        public string ConfirmationNouveauMdp { get; set; } = "";
+    }
+}

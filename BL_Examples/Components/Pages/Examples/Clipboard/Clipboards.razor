@@ -1,0 +1,97 @@
+﻿@page "/examples/clipboard"
+@* @rendermode InteractiveServer *@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<ExempleViewer NomFichier="Clipboards.razor">
+    <h3>Exemple : Copier dans le presse-papiers</h3>
+
+    <div class="row g-4" style="max-width: 800px;">
+        @* 1. COPIER UN CODE / LIEN EN LECTURE SEULE (avec bouton qui change d'état) *@
+        <div class="col-md-6">
+            <div class="card p-4 shadow-sm h-100">
+                <h5 class="mb-2">1. Copier un code promo / lien</h5>
+                <p class="text-muted small mb-3">
+                    Le bouton passe en vert avec « ✓ Copié ! » pendant 2 secondes.
+                </p>
+
+                <div class="input-group">
+                    <input type="text" class="form-control bg-light font-monospace" value="@codePromo" readonly />
+                    <button type="button"
+                            class="btn @(estCopieCode ? "btn-success" : "btn-primary")"
+                            @onclick="CopierCode">
+                        @(estCopieCode ? "✓ Copié !" : "Copier")
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        @* 2. COPIER UN TEXTE LIBRE *@
+        <div class="col-md-6">
+            <div class="card p-4 shadow-sm h-100">
+                <h5 class="mb-2">2. Copier un texte personnalisé</h5>
+                <p class="text-muted small mb-3">
+                    Modifiez le texte ci-dessous puis cliquez sur le bouton :
+                </p>
+
+                <textarea class="form-control mb-3" rows="2" @bind="texteLibre"></textarea>
+
+                <button type="button"
+                        class="btn @(estCopieTexte ? "btn-success" : "btn-outline-primary")"
+                        disabled="@string.IsNullOrWhiteSpace(texteLibre)"
+                        @onclick="CopierTexteLibre">
+                    @(estCopieTexte ? "✓ Texte copié dans le presse-papiers" : "Copier le texte")
+                </button>
+            </div>
+        </div>
+    </div>
+</ExempleViewer>
+
+@code {
+    private IJSObjectReference? jsModule;
+
+    private string codePromo = "BLAZOR-2026-VIP";
+    private bool estCopieCode;
+
+    private string texteLibre = "Bonjour, voici les informations demandées.";
+    private bool estCopieTexte;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            jsModule = await JS.InvokeAsync<IJSObjectReference>(
+                "import", "./Components/Pages/Examples/Clipboard/Clipboards.razor.js");
+        }
+    }
+
+    private async Task CopierCode()
+    {
+        if (jsModule is null) return;
+
+        await jsModule.InvokeVoidAsync("copierTexte", codePromo);
+        estCopieCode = true;
+
+        await Task.Delay(2000);
+        estCopieCode = false;
+    }
+
+    private async Task CopierTexteLibre()
+    {
+        if (jsModule is null) return;
+
+        await jsModule.InvokeVoidAsync("copierTexte", texteLibre);
+        estCopieTexte = true;
+
+        await Task.Delay(2000);
+        estCopieTexte = false;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (jsModule is not null)
+        {
+            await jsModule.DisposeAsync();
+        }
+    }
+}

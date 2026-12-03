@@ -1,0 +1,282 @@
+﻿@page "/exemples/crud-complet"
+@using System.ComponentModel.DataAnnotations
+
+<ExempleViewer NomFichier="Crud_Complet.razor">
+    <div style="max-width: 900px;">
+        @* EN-TÊTE + BOUTON AJOUTER + RECHERCHE *@
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div>
+                <h3 class="mb-0">Exemple : CRUD Complet</h3>
+                <small class="text-muted">Création, modification en modale avec validation et suppression confirmée</small>
+            </div>
+
+            <div class="d-flex gap-2">
+                <input type="search"
+                       class="form-control form-control-sm"
+                       style="width: 210px;"
+                       placeholder="Filtrer un produit..."
+                       @bind="recherche"
+                       @bind:event="oninput" />
+
+                <button type="button" class="btn btn-sm btn-primary fw-bold" @onclick="OuvrirCreation">
+                    + Nouveau produit
+                </button>
+            </div>
+        </div>
+
+        @* NOTIFICATION DE RETOUR *@
+        @if (!string.IsNullOrEmpty(messageFlash))
+        {
+            <div class="alert alert-success alert-dismissible fade show py-2 small" role="alert">
+                @messageFlash
+                <button type="button" class="btn-close py-2" @onclick="() => messageFlash = null"></button>
+            </div>
+        }
+
+        @* TABLEAU PRINCIPAL (READ) *@
+        <div class="table-responsive shadow-sm rounded">
+            <table class="table table-bordered table-hover align-middle mb-0 bg-white">
+                <thead class="table-dark">
+                    <tr>
+                        <th style="width: 70px;">ID</th>
+                        <th>Désignation</th>
+                        <th>Catégorie</th>
+                        <th class="text-end">Prix TVAC</th>
+                        <th class="text-center">Statut</th>
+                        <th class="text-end" style="width: 170px;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in ProduitsFiltres)
+                    {
+                        <tr>
+                            <td class="text-muted">#@item.Id</td>
+                            <td class="fw-bold">@item.Nom</td>
+                            <td><span class="badge bg-light text-dark border">@item.Categorie</span></td>
+                            <td class="text-end fw-bold">@item.Prix.ToString("C2")</td>
+                            <td class="text-center">
+                                <span class="badge @(item.EstActif ? "bg-success" : "bg-secondary")">
+                                    @(item.EstActif ? "Actif" : "Inactif")
+                                </span>
+                            </td>
+                            <td class="text-end">
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-primary me-1"
+                                        title="Modifier"
+                                        @onclick="() => OuvrirEdition(item)">
+                                    ✏️ Éditer
+                                </button>
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-danger"
+                                        title="Supprimer"
+                                        @onclick="() => DemanderSuppression(item)">
+                                    🗑️
+                                </button>
+                            </td>
+                        </tr>
+                    }
+
+                    @if (!ProduitsFiltres.Any())
+                    {
+                        <tr>
+                            <td colspan="6" class="text-center text-muted py-4">
+                                Aucun produit trouvé.
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    @* MODALE 1 : CRÉATION / ÉDITION (CREATE & UPDATE) *@
+    @if (afficherModaleEdition)
+    {
+        <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content shadow">
+                    <div class="modal-header bg-dark text-white py-2">
+                        <h6 class="modal-title fw-bold">
+                            @(estNouveau ? "➕ Ajouter un produit" : $"✏️ Modifier le produit #{formulaire.Id}")
+                        </h6>
+                        <button type="button" class="btn-close btn-close-white" @onclick="FermerModales"></button>
+                    </div>
+
+                    <EditForm Model="@formulaire" OnValidSubmit="EnregistrerProduit" FormName="CrudEditForm">
+                        <DataAnnotationsValidator />
+
+                        <div class="modal-body">
+                            <div class="mb-3">
+                                <label class="form-label small fw-bold">Désignation du produit</label>
+                                <InputText @bind-Value="formulaire.Nom" class="form-control" placeholder="Ex: Clé à chocs 18V" />
+                                <ValidationMessage For="@(() => formulaire.Nom)" class="text-danger small" />
+                            </div>
+
+                            <div class="row g-3 mb-3">
+                                <div class="col-sm-6">
+                                    <label class="form-label small fw-bold">Catégorie</label>
+                                    <InputSelect @bind-Value="formulaire.Categorie" class="form-select">
+                                        <option value="Outillage">Outillage</option>
+                                        <option value="Électricité">Électricité</option>
+                                        <option value="Automobile">Automobile</option>
+                                        <option value="Consommables">Consommables</option>
+                                    </InputSelect>
+                                </div>
+                                <div class="col-sm-6">
+                                    <label class="form-label small fw-bold">Prix TVAC (€)</label>
+                                    <InputNumber @bind-Value="formulaire.Prix" class="form-control" />
+                                    <ValidationMessage For="@(() => formulaire.Prix)" class="text-danger small" />
+                                </div>
+                            </div>
+
+                            <div class="form-check form-switch">
+                                <InputCheckbox @bind-Value="formulaire.EstActif" class="form-check-input" id="actifSwitch" />
+                                <label class="form-check-label small" for="actifSwitch">
+                                    Produit visible au catalogue
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="modal-footer bg-light py-2">
+                            <button type="button" class="btn btn-sm btn-secondary" @onclick="FermerModales">
+                                Annuler
+                            </button>
+                            <button type="submit" class="btn btn-sm btn-success fw-bold">
+                                💾 Enregistrer
+                            </button>
+                        </div>
+                    </EditForm>
+                </div>
+            </div>
+        </div>
+    }
+
+    @* MODALE 2 : CONFIRMATION DE SUPPRESSION (DELETE) *@
+    @if (produitASupprimer is not null)
+    {
+        <div class="modal fade show d-block" tabindex="-1" style="background-color: rgba(0,0,0,0.5);">
+            <div class="modal-dialog modal-dialog-centered modal-sm">
+                <div class="modal-content shadow border-danger">
+                    <div class="modal-header bg-danger text-white py-2">
+                        <h6 class="modal-title fw-bold">Confirmer la suppression</h6>
+                        <button type="button" class="btn-close btn-close-white" @onclick="FermerModales"></button>
+                    </div>
+                    <div class="modal-body small">
+                        Voulez-vous vraiment supprimer <strong>@produitASupprimer.Nom</strong> (#@produitASupprimer.Id) ?
+                    </div>
+                    <div class="modal-footer bg-light py-2">
+                        <button type="button" class="btn btn-sm btn-secondary" @onclick="FermerModales">
+                            Annuler
+                        </button>
+                        <button type="button" class="btn btn-sm btn-danger fw-bold" @onclick="ConfirmerSuppression">
+                            Oui, supprimer
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</ExempleViewer>
+
+@code {
+    private string recherche = "";
+    private string? messageFlash;
+
+    private bool afficherModaleEdition;
+    private bool estNouveau;
+    private ProduitFormModel formulaire = new();
+    private ProduitItem? produitASupprimer;
+
+    private List<ProduitItem> produits =
+    [
+        new(1, "Perceuse sans fil 18V", "Outillage", 149.00m, true),
+        new(2, "Multimètre numérique", "Électricité", 45.50m, true),
+        new(3, "Cric hydraulique 2T", "Automobile", 79.90m, true),
+        new(4, "Boîte de 200 vis inox", "Consommables", 18.00m, false)
+    ];
+
+    private IEnumerable<ProduitItem> ProduitsFiltres => string.IsNullOrWhiteSpace(recherche)
+        ? produits
+        : produits.Where(p =>
+            p.Nom.Contains(recherche, StringComparison.OrdinalIgnoreCase) ||
+p.Categorie.Contains(recherche, StringComparison.OrdinalIgnoreCase));
+    private void OuvrirCreation()
+    {
+        estNouveau = true;
+        formulaire = new ProduitFormModel { Categorie = "Outillage", EstActif = true };
+        afficherModaleEdition = true;
+    }
+    private void OuvrirEdition(ProduitItem item)
+    {
+        estNouveau = false;
+        // Clone les valeurs pour ne pas modifier la ligne du tableau tant que l'utilisateur n'a pas cliqué sur Enregistrer
+        formulaire = new ProduitFormModel
+        {
+            Id = item.Id,
+            Nom = item.Nom,
+            Categorie = item.Categorie,
+            Prix = item.Prix,
+            EstActif = item.EstActif
+        };
+        afficherModaleEdition = true;
+    }
+    private void EnregistrerProduit()
+    {
+        if (estNouveau)
+        {
+            var nouvelId = produits.Any() ? produits.Max(p => p.Id) + 1 : 1;
+            produits.Add(new ProduitItem(nouvelId, formulaire.Nom, formulaire.Categorie, formulaire.Prix, formulaire.EstActif));
+            messageFlash = $"Produit « {formulaire.Nom} » créé avec succès.";
+        }
+        else
+        {
+            var existant = produits.FirstOrDefault(p => p.Id == formulaire.Id);
+            if (existant is not null)
+            {
+                existant.Nom = formulaire.Nom;
+                existant.Categorie = formulaire.Categorie;
+                existant.Prix = formulaire.Prix;
+                existant.EstActif = formulaire.EstActif;
+                messageFlash = $"Produit #{existant.Id} mis à jour.";
+            }
+        }
+        FermerModales();
+    }
+    private void DemanderSuppression(ProduitItem item)
+    {
+        produitASupprimer = item;
+    }
+    private void ConfirmerSuppression()
+    {
+        if (produitASupprimer is not null)
+        {
+            produits.Remove(produitASupprimer);
+            messageFlash = $"Produit « {produitASupprimer.Nom} » supprimé.";
+        }
+        FermerModales();
+    }
+    private void FermerModales()
+    {
+        afficherModaleEdition = false;
+        produitASupprimer = null;
+    }
+    public class ProduitItem(int id, string nom, string categorie, decimal prix, bool estActif)
+    {
+        public int Id { get; set; } = id;
+        public string Nom { get; set; } = nom;
+        public string Categorie { get; set; } = categorie;
+        public decimal Prix { get; set; } = prix;
+        public bool EstActif { get; set; } = estActif;
+    }
+    public class ProduitFormModel
+    {
+        public int Id { get; set; }
+        [Required(ErrorMessage = "La désignation est obligatoire.")]
+        [MinLength(3, ErrorMessage = "Minimum 3 caractères.")]
+        public string Nom { get; set; } = "";
+        public string Categorie { get; set; } = "Outillage";
+        [Range(0.01, 99999, ErrorMessage = "Le prix doit être supérieur à 0 €.")]
+        public decimal Prix { get; set; } = 10.00m;
+        public bool EstActif { get; set; } = true;
+    }
+}

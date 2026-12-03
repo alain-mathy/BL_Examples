@@ -1,0 +1,124 @@
+﻿@page "/examples/grid-selection"
+@* @rendermode InteractiveServer *@
+@using Microsoft.AspNetCore.Components.QuickGrid
+
+<ExempleViewer NomFichier="Grid-Selections.razor">
+    <h3>Exemple : Sélection multiple avec QuickGrid</h3>
+
+    @* Barre d'actions groupées *@
+    <div class="d-flex justify-content-between align-items-center mb-3" style="max-width: 750px; min-height: 38px;">
+        @if (idsSelectionnes.Any())
+        {
+            <div>
+                <span class="badge bg-primary fs-6 me-2">@idsSelectionnes.Count sélectionné(s)</span>
+                <button type="button" class="btn btn-sm btn-danger me-1" @onclick="SupprimerSelection">
+                    Supprimer la sélection
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => idsSelectionnes.Clear()">
+                    Tout désélectionner
+                </button>
+            </div>
+        }
+        else
+        {
+            <span class="text-muted small">Cochez une ou plusieurs lignes dans le QuickGrid.</span>
+        }
+    </div>
+
+    @* QuickGrid avec case à cocher globale dans HeaderTemplate *@
+    <div class="card shadow-sm" style="max-width: 750px;">
+        <QuickGrid Items="@articles.AsQueryable()" Pagination="@pagination" Class="table table-hover mb-0 align-middle">
+            <TemplateColumn Align="Align.Center">
+                <HeaderTemplate>
+                    <input type="checkbox"
+                           class="form-check-input"
+                           checked="@EstToutSelectionne"
+                           disabled="@(!articles.Any())"
+                           @onchange="BasculerTout" />
+                </HeaderTemplate>
+                <ChildContent>
+                    <input type="checkbox"
+                           class="form-check-input"
+                           checked="@idsSelectionnes.Contains(context.Id)"
+                           @onchange="() => BasculerLigne(context.Id)" />
+                </ChildContent>
+            </TemplateColumn>
+
+            <PropertyColumn Property="@(a => a.Id)" Title="ID" Sortable="true" />
+            <PropertyColumn Property="@(a => a.Nom)" Title="Article" Sortable="true" />
+            <PropertyColumn Property="@(a => a.Categorie)" Title="Catégorie" Sortable="true" />
+            <PropertyColumn Property="@(a => a.Prix)" Title="Prix (€)" Format="N2" Sortable="true" />
+        </QuickGrid>
+    </div>
+
+    <div class="mt-2" style="max-width: 750px;">
+        <Paginator State="@pagination" />
+    </div>
+
+    @* Récapitulatif en direct de ce qui est sélectionné *@
+    @if (ArticlesSelectionnes.Any())
+    {
+        <div class="alert alert-info mt-3" style="max-width: 750px;">
+            <h6 class="alert-heading fw-bold mb-2">
+                Articles sélectionnés (@ArticlesSelectionnes.Count) — Total : @ArticlesSelectionnes.Sum(a => a.Prix).ToString("C2")
+            </h6>
+            <ul class="mb-0 small">
+                @foreach (var item in ArticlesSelectionnes)
+                {
+                    <li><strong>#@item.Id</strong> - @item.Nom (@item.Categorie) : @item.Prix.ToString("C2")</li>
+                }
+            </ul>
+        </div>
+    }
+</ExempleViewer>
+
+@code {
+    private PaginationState pagination = new() { ItemsPerPage = 5 };
+    private List<Article> ArticlesSelectionnes => articles
+        .Where(a => idsSelectionnes.Contains(a.Id))
+        .ToList();
+
+    private List<Article> articles =
+    [
+        new(1, "Clé dynamométrique", "Outillage", 89.90m),
+        new(2, "Revue Technique Peugeot 208", "Livre", 34.50m),
+        new(3, "Huile moteur 5W30 (5L)", "Automobile", 42.00m),
+        new(4, "Valise diagnostic OBD2", "Outillage", 129.00m),
+        new(5, "Chargeur de batterie", "Automobile", 55.00m),
+        new(6, "Jeu de tournevis isolés", "Outillage", 29.90m),
+        new(7, "Cric hydraulique 2T", "Automobile", 64.00m)
+    ];
+
+    private HashSet<int> idsSelectionnes = [];
+
+    private bool EstToutSelectionne =>
+        articles.Any() && articles.All(a => idsSelectionnes.Contains(a.Id));
+
+    private void BasculerLigne(int id)
+    {
+        if (!idsSelectionnes.Add(id))
+        {
+            idsSelectionnes.Remove(id);
+        }
+    }
+
+    private void BasculerTout(ChangeEventArgs e)
+    {
+        if (e.Value is true)
+        {
+            idsSelectionnes = articles.Select(a => a.Id).ToHashSet();
+        }
+        else
+        {
+            idsSelectionnes.Clear();
+        }
+    }
+
+    private void SupprimerSelection()
+    {
+        articles.RemoveAll(a => idsSelectionnes.Contains(a.Id));
+        idsSelectionnes.Clear();
+    }
+
+    public record Article(int Id, string Nom, string Categorie, decimal Prix);
+}

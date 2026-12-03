@@ -1,0 +1,152 @@
+﻿@page "/exemples/login"
+@using System.ComponentModel.DataAnnotations
+
+<ExempleViewer NomFichier="Login.razor">
+    <div class="d-flex justify-content-center align-items-center py-3">
+        <div class="card shadow-sm border-0 w-100" style="max-width: 420px;">
+            <div class="card-body p-4 p-md-5">
+                @* EN-TÊTE *@
+                <div class="text-center mb-4">
+                    <div class="d-inline-flex align-items-center justify-content-center bg-primary text-white rounded-circle mb-3"
+                         style="width: 52px; height: 52px; font-size: 1.4rem;">
+                        🔒
+                    </div>
+                    <h4 class="fw-bold mb-1">Connexion</h4>
+                    <p class="text-muted small mb-0">Accédez à votre espace professionnel</p>
+                </div>
+
+                @* MESSAGES DE RETOUR *@
+                @if (!string.IsNullOrEmpty(erreurConnexion))
+                {
+                    <div class="alert alert-danger py-2 small" role="alert">
+                        @erreurConnexion
+                    </div>
+                }
+
+                @if (connexionReussie)
+                {
+                    <div class="alert alert-success py-2 small" role="alert">
+                        ✓ Connexion réussie ! Bienvenue <strong>@modele.Email</strong>.
+                    </div>
+                }
+
+                @* FORMULAIRE *@
+                <EditForm Model="@modele" OnValidSubmit="SeConnecter" FormName="LoginForm">
+                    <DataAnnotationsValidator />
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">Adresse e-mail</label>
+                        <InputText @bind-Value="modele.Email"
+                                   type="email"
+                                   class="form-control"
+                                   placeholder="nom@entreprise.be" />
+                        <ValidationMessage For="@(() => modele.Email)" class="text-danger small" />
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <label class="form-label small fw-bold mb-1">Mot de passe</label>
+                            <button type="button"
+                                    class="btn btn-link btn-sm p-0 text-decoration-none small"
+                                    @onclick="() => messageOubli = true">
+                                Mot de passe oublié ?
+                            </button>
+                        </div>
+
+                        <div class="input-group">
+                            <InputText @bind-Value="modele.MotDePasse"
+                                       type="@(afficherMotDePasse ? "text" : "password")"
+                                       class="form-control"
+                                       placeholder="••••••••" />
+                            <button type="button"
+                                    class="btn btn-outline-secondary"
+                                    title="Afficher / masquer"
+                                    @onclick="() => afficherMotDePasse = !afficherMotDePasse">
+                                @(afficherMotDePasse ? "🙈" : "👁️")
+                            </button>
+                        </div>
+                        <ValidationMessage For="@(() => modele.MotDePasse)" class="text-danger small" />
+                    </div>
+
+                    @if (messageOubli)
+                    {
+                        <div class="alert alert-info py-2 small">
+                            Un lien de réinitialisation serait envoyé à <strong>@(string.IsNullOrWhiteSpace(modele.Email) ? "votre adresse e-mail" : modele.Email)</strong>.
+                        </div>
+                    }
+
+                    <div class="form-check mb-4">
+                        <InputCheckbox @bind-Value="modele.SeSouvenirDeMoi" class="form-check-input" id="rememberMe" />
+                        <label class="form-check-label small text-muted" for="rememberMe">
+                            Rester connecté sur cet appareil
+                        </label>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100 py-2 fw-bold" disabled="@enChargement">
+                        @if (enChargement)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+                            <span>Connexion en cours...</span>
+                        }
+                        else
+                        {
+                            <span>Se connecter</span>
+                        }
+                    </button>
+                </EditForm>
+
+                @* PIED DE CARTE *@
+                <div class="text-center mt-4 pt-3 border-top">
+                    <span class="text-muted small">Pas encore de compte ?</span>
+                    <a href="/exemples/register" class="small fw-bold text-decoration-none ms-1">
+                        Créer un compte
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</ExempleViewer>
+
+@code {
+    private LoginModel modele = new();
+    private bool afficherMotDePasse;
+    private bool enChargement;
+    private bool connexionReussie;
+    private bool messageOubli;
+    private string? erreurConnexion;
+
+    private async Task SeConnecter()
+    {
+        erreurConnexion = null;
+        connexionReussie = false;
+        messageOubli = false;
+        enChargement = true;
+
+        // Simule une vérification serveur (500 ms)
+        await Task.Delay(500);
+        enChargement = false;
+
+        // Démo : refuse "erreur@test.be", accepte tout autre email valide
+        if (modele.Email.Equals("erreur@test.be", StringComparison.OrdinalIgnoreCase))
+        {
+            erreurConnexion = "Identifiants incorrects. Vérifiez votre e-mail ou votre mot de passe.";
+        }
+        else
+        {
+            connexionReussie = true;
+        }
+    }
+
+    public class LoginModel
+    {
+        [Required(ErrorMessage = "L'adresse e-mail est obligatoire.")]
+        [EmailAddress(ErrorMessage = "Format d'adresse e-mail invalide.")]
+        public string Email { get; set; } = "admin@entreprise.be";
+
+        [Required(ErrorMessage = "Le mot de passe est obligatoire.")]
+        [MinLength(6, ErrorMessage = "Minimum 6 caractères.")]
+        public string MotDePasse { get; set; } = "Secret123";
+
+        public bool SeSouvenirDeMoi { get; set; } = true;
+    }
+}

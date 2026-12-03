@@ -1,0 +1,129 @@
+﻿@page "/"
+@inject IWebHostEnvironment Env
+
+<PageTitle>Blazor Catalogue — Accueil</PageTitle>
+
+<div class="container-fluid py-3" style="max-width: 1100px;">
+    @* En-tête avec compteurs globaux et recherche *@
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 pb-3 mb-4 border-bottom">
+        <div>
+            <h2 class="mb-1 fw-bold">Catalogue d'exemples Blazor</h2>
+            <p class="text-muted mb-0">
+                <span class="badge bg-primary me-1">@categories.Count catégorie(s)</span>
+                <span class="badge bg-secondary">@categories.Sum(c => c.Exemples.Count) exemple(s) prêt(s) à l'emploi</span>
+            </p>
+        </div>
+
+        <div style="width: 280px;">
+            <input type="search"
+                   class="form-control"
+                   placeholder="Filtrer sur l'accueil..."
+                   @bind="recherche"
+                   @bind:event="oninput" />
+        </div>
+    </div>
+
+    @* Grille de cartes par catégorie *@
+    @if (CategoriesFiltrees.Any())
+    {
+        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+            @foreach (var groupe in CategoriesFiltrees)
+            {
+                <div class="col">
+                    <div class="card h-100 shadow-sm">
+                        <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                            <span class="fw-bold text-uppercase small">@groupe.NomCategorie</span>
+                            <span class="badge bg-primary rounded-pill">@groupe.Exemples.Count</span>
+                        </div>
+
+                        <div class="list-group list-group-flush flex-grow-1">
+                            @foreach (var item in groupe.Exemples)
+                            {
+                                <a href="@item.Url"
+                                   class="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-2">
+                                    <span>@item.Titre</span>
+                                    <span class="text-primary small">Ouvrir →</span>
+                                </a>
+                            }
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="alert alert-secondary text-center py-4">
+            Aucun exemple ne correspond à « <strong>@recherche</strong> ».
+        </div>
+    }
+</div>
+
+@code {
+    private string recherche = "";
+    private List<CategorieAccueil> categories = [];
+
+    private static readonly HashSet<string> DossiersExclus = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Pages",
+        "Playground"
+    };
+
+    private IEnumerable<CategorieAccueil> CategoriesFiltrees => string.IsNullOrWhiteSpace(recherche)
+        ? categories
+        : categories
+            .Select(g => new CategorieAccueil(
+                g.NomCategorie,
+                g.Exemples.Where(e =>
+                    e.Titre.Contains(recherche, StringComparison.OrdinalIgnoreCase) ||
+                    g.NomCategorie.Contains(recherche, StringComparison.OrdinalIgnoreCase)).ToList()))
+            .Where(g => g.Exemples.Any());
+
+    protected override void OnInitialized()
+    {
+        var dossierPages = Path.Combine(Env.ContentRootPath, "Components", "Pages");
+        if (!Directory.Exists(dossierPages)) return;
+
+        var fichiers = Directory.GetFiles(dossierPages, "*.razor", SearchOption.AllDirectories);
+        var liste = new List<(string Categorie, ExempleLien Lien)>();
+
+        foreach (var fichier in fichiers)
+        {
+            var dossierParent = Path.GetFileName(Path.GetDirectoryName(fichier)) ?? "";
+            var nomFichier = Path.GetFileNameWithoutExtension(fichier);
+
+            if (DossiersExclus.Contains(dossierParent)
+                || nomFichier.Equals("Playground", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var contenu = File.ReadAllText(fichier);
+
+            var lignePage = contenu
+                .Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)
+                .FirstOrDefault(l => l.TrimStart().StartsWith("@page "));
+
+            if (lignePage is null) continue;
+
+            var debut = lignePage.IndexOf('"');
+            var fin = lignePage.LastIndexOf('"');
+            if (debut < 0 || fin <= debut) continue;
+
+            var url = lignePage.Substring(debut + 1, fin - debut - 1).Trim().TrimStart('/');
+
+            if (string.IsNullOrEmpty(url) || url.Contains('{')) continue;
+
+            liste.Add((dossierParent, new ExempleLien(nomFichier, url)));
+        }
+
+        categories = liste
+            .GroupBy(x => x.Categorie)
+            .OrderBy(g => g.Key)
+            .Select(g => new CategorieAccueil(g.Key, g.Select(x => x.Lien).OrderBy(l => l.Titre).ToList()))
+            .ToList();
+    }
+
+    public record CategorieAccueil(string NomCategorie, List<ExempleLien> Exemples);
+    public record ExempleLien(string Titre, string Url);
+}

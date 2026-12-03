@@ -1,0 +1,111 @@
+﻿@page "/examples/cards-selection"
+@* @rendermode InteractiveServer *@
+
+<ExempleViewer NomFichier="Cards-Multi.razor">
+    <h3>Exemple : Cartes (Cards) avec multi-sélection</h3>
+
+    @* BARRE D'ACTIONS DE SÉLECTION *@
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4" style="max-width: 950px;">
+        <div>
+            <button type="button" class="btn btn-sm btn-outline-primary me-1" @onclick="ToutSelectionner">
+                Tout sélectionner
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="ToutDeselectionner" disabled="@(!idsSelectionnes.Any())">
+                Tout désélectionner
+            </button>
+        </div>
+
+        <span class="badge bg-primary fs-6">
+            @idsSelectionnes.Count carte(s) sélectionnée(s)
+        </span>
+    </div>
+
+    @* GRILLE DE CARTES CLIQUABLES *@
+    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4" style="max-width: 950px;">
+        @foreach (var option in options)
+        {
+            var estSelectionnee = idsSelectionnes.Contains(option.Id);
+
+            <div class="col">
+                <div class="card h-100 shadow-sm @(estSelectionnee ? "border-primary border-2 bg-primary-subtle" : "")"
+                     style="cursor: pointer;"
+                     @onclick="() => BasculerSelection(option.Id)">
+
+                    <div class="card-header d-flex justify-content-between align-items-center @(estSelectionnee ? "bg-primary text-white" : "bg-light")">
+                        <span class="fw-bold">@option.Titre</span>
+                        <input type="checkbox"
+                               class="form-check-input m-0"
+                               checked="@estSelectionnee"
+                               @onclick:stopPropagation="true"
+                               @onchange="() => BasculerSelection(option.Id)" />
+                    </div>
+
+                    <div class="card-body d-flex flex-column">
+                        <p class="card-text small flex-grow-1 @(estSelectionnee ? "text-dark" : "text-muted")">
+                            @option.Description
+                        </p>
+                        <div class="d-flex justify-content-between align-items-center mt-2">
+                            <span class="fs-5 fw-bold">@option.Prix.ToString("C2")</span>
+                            <span class="badge @(estSelectionnee ? "bg-primary" : "bg-secondary")">
+                                @(estSelectionnee ? "✓ Sélectionné" : "Cliquer pour choisir")
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+
+    @* RÉCAPITULATIF EN DIRECT DE CE QUI EST SÉLECTIONNÉ *@
+    @if (CartesSelectionnees.Any())
+    {
+        <div class="alert alert-info mt-4" style="max-width: 950px;">
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <h6 class="alert-heading fw-bold mb-0">
+                    Sélection actuelle (@CartesSelectionnees.Count élément(s))
+                </h6>
+                <span class="fs-5 fw-bold">
+                    Total : @CartesSelectionnees.Sum(c => c.Prix).ToString("C2")
+                </span>
+            </div>
+            <hr class="my-2" />
+            <ul class="mb-0 small">
+                @foreach (var item in CartesSelectionnees)
+                {
+                    <li><strong>@item.Titre</strong> — @item.Prix.ToString("C2")</li>
+                }
+            </ul>
+        </div>
+    }
+</ExempleViewer>
+
+@code {
+    private List<OptionCard> options =
+    [
+        new(1, "Pack Entretien Vidange", "Huile moteur 5W30 + filtre à huile + joint de bouchon.", 59.90m),
+        new(2, "Diagnostic Électronique", "Lecture complète des calculateurs et remise à zéro.", 35.00m),
+        new(3, "Géométrie & Parallélisme", "Contrôle et réglage des trains avant et arrière.", 75.00m),
+        new(4, "Recharge Climatisation", "Tirage au vide, contrôle d'étanchéité et recharge gaz.", 69.00m),
+        new(5, "Contrôle Freinage", "Vérification disques, plaquettes et purge du liquide.", 45.00m),
+        new(6, "Nettoyage Intérieur", "Aspiration complète, plastiques et vitres.", 29.90m)
+    ];
+
+    private HashSet<int> idsSelectionnes = new() { 1 }; // La carte 1 est présélectionnée au départ
+
+    private List<OptionCard> CartesSelectionnees => options
+        .Where(o => idsSelectionnes.Contains(o.Id))
+        .ToList();
+
+    private void BasculerSelection(int id)
+    {
+        if (!idsSelectionnes.Add(id))
+        {
+            idsSelectionnes.Remove(id);
+        }
+    }
+
+    private void ToutSelectionner() => idsSelectionnes = options.Select(o => o.Id).ToHashSet();
+    private void ToutDeselectionner() => idsSelectionnes.Clear();
+
+    public record OptionCard(int Id, string Titre, string Description, decimal Prix);
+}

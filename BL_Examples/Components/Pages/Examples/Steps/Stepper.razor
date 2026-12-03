@@ -1,0 +1,179 @@
+﻿@page "/examples/stepper"
+@* @rendermode InteractiveServer *@
+@using System.ComponentModel.DataAnnotations
+
+<ExempleViewer NomFichier="Stepper.razor">
+    <h3>Exemple : Stepper / Assistant multi-étapes</h3>
+
+    <div class="card shadow-sm" style="max-width: 700px;">
+        @* EN-TÊTE DU STEPPER (Indicateurs visuels des étapes) *@
+        <div class="card-header bg-light py-3">
+            <div class="d-flex justify-content-between align-items-center">
+                @for (int i = 1; i <= 3; i++)
+                {
+                    var numeroEtape = i;
+                    var titreEtape = numeroEtape switch
+                    {
+                        1 => "Client",
+                        2 => "Adresse",
+                        _ => "Confirmation"
+                    };
+
+                    <div class="d-flex align-items-center">
+                        <span class="badge rounded-pill @(etapeActuelle == numeroEtape ? "bg-primary" : etapeActuelle > numeroEtape ? "bg-success" : "bg-secondary") me-2"
+                              style="width: 28px; height: 28px; line-height: 20px;">
+                            @(etapeActuelle > numeroEtape ? "✓" : numeroEtape)
+                        </span>
+                        <span class="@(etapeActuelle == numeroEtape ? "fw-bold text-primary" : "text-muted")">
+                            @titreEtape
+                        </span>
+                    </div>
+
+                    @if (numeroEtape < 3)
+                    {
+                        <div class="flex-grow-1 mx-3 border-top @(etapeActuelle > numeroEtape ? "border-success border-2" : "")"></div>
+                    }
+                }
+            </div>
+        </div>
+
+        @* CORPS DU STEPPER *@
+        <div class="card-body p-4">
+            @if (!commandeValidee)
+            {
+                @* ÉTAPE 1 : INFORMATIONS CLIENT *@
+                @if (etapeActuelle == 1)
+                {
+                    <h5 class="mb-3">Étape 1 : Vos coordonnées</h5>
+                    <EditForm Model="etape1" OnValidSubmit="AllerEtape2">
+                        <DataAnnotationsValidator />
+
+                        <div class="mb-3">
+                            <label class="form-label">Nom complet *</label>
+                            <InputText @bind-Value="etape1.NomComplet" class="form-control" placeholder="Jean Dupont" />
+                            <ValidationMessage For="() => etape1.NomComplet" class="text-danger small" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">Email *</label>
+                            <InputText @bind-Value="etape1.Email" type="email" class="form-control" placeholder="jean@exemple.be" />
+                            <ValidationMessage For="() => etape1.Email" class="text-danger small" />
+                        </div>
+
+                        <div class="d-flex justify-content-end mt-4">
+                            <button type="submit" class="btn btn-primary">Suivant →</button>
+                        </div>
+                    </EditForm>
+                }
+
+                @* ÉTAPE 2 : ADRESSE DE LIVRAISON *@
+                @if (etapeActuelle == 2)
+                {
+                    <h5 class="mb-3">Étape 2 : Adresse de livraison</h5>
+                    <EditForm Model="etape2" OnValidSubmit="AllerEtape3">
+                        <DataAnnotationsValidator />
+
+                        <div class="mb-3">
+                            <label class="form-label">Rue et numéro *</label>
+                            <InputText @bind-Value="etape2.Rue" class="form-control" placeholder="Rue de la Station 12" />
+                            <ValidationMessage For="() => etape2.Rue" class="text-danger small" />
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-4 mb-3">
+                                <label class="form-label">Code postal *</label>
+                                <InputText @bind-Value="etape2.CodePostal" class="form-control" placeholder="5380" />
+                                <ValidationMessage For="() => etape2.CodePostal" class="text-danger small" />
+                            </div>
+                            <div class="col-md-8 mb-3">
+                                <label class="form-label">Ville *</label>
+                                <InputText @bind-Value="etape2.Ville" class="form-control" placeholder="Fernelmont" />
+                                <ValidationMessage For="() => etape2.Ville" class="text-danger small" />
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-between mt-4">
+                            <button type="button" class="btn btn-outline-secondary" @onclick="() => etapeActuelle = 1">
+                                ← Précédent
+                            </button>
+                            <button type="submit" class="btn btn-primary">Suivant →</button>
+                        </div>
+                    </EditForm>
+                }
+
+                @* ÉTAPE 3 : RÉCAPITULATIF & VALIDATION FINALE *@
+                @if (etapeActuelle == 3)
+                {
+                    <h5 class="mb-3">Étape 3 : Vérifiez vos informations</h5>
+
+                    <div class="bg-light p-3 rounded border mb-4">
+                        <p class="mb-1"><strong>Client :</strong> @etape1.NomComplet (@etape1.Email)</p>
+                        <p class="mb-0"><strong>Livraison :</strong> @etape2.Rue, @etape2.CodePostal @etape2.Ville</p>
+                    </div>
+
+                    <div class="d-flex justify-content-between">
+                        <button type="button" class="btn btn-outline-secondary" @onclick="() => etapeActuelle = 2">
+                            ← Précédent
+                        </button>
+                        <button type="button" class="btn btn-success" @onclick="ConfirmerFinal">
+                            Confirmer et terminer
+                        </button>
+                    </div>
+                }
+            }
+            else
+            {
+                @* ÉCRAN FINAL APRÈS VALIDATION *@
+                <div class="text-center py-4">
+                    <h4 class="text-success mb-2">✓ Demande enregistrée !</h4>
+                    <p class="text-muted">Merci <strong>@etape1.NomComplet</strong>, votre dossier est complet.</p>
+                    <button type="button" class="btn btn-outline-primary mt-2" @onclick="Recommencer">
+                        Recommencer l'assistant
+                    </button>
+                </div>
+            }
+        </div>
+    </div>
+</ExempleViewer>
+
+@code {
+    private int etapeActuelle = 1;
+    private bool commandeValidee;
+
+    private Etape1Model etape1 = new();
+    private Etape2Model etape2 = new();
+
+    private void AllerEtape2() => etapeActuelle = 2;
+    private void AllerEtape3() => etapeActuelle = 3;
+    private void ConfirmerFinal() => commandeValidee = true;
+
+    private void Recommencer()
+    {
+        etape1 = new();
+        etape2 = new();
+        etapeActuelle = 1;
+        commandeValidee = false;
+    }
+
+    public class Etape1Model
+    {
+        [Required(ErrorMessage = "Le nom est obligatoire.")]
+        public string NomComplet { get; set; } = "";
+
+        [Required(ErrorMessage = "L'email est obligatoire.")]
+        [EmailAddress(ErrorMessage = "Format d'email invalide.")]
+        public string Email { get; set; } = "";
+    }
+
+    public class Etape2Model
+    {
+        [Required(ErrorMessage = "La rue est obligatoire.")]
+        public string Rue { get; set; } = "";
+
+        [Required(ErrorMessage = "Le code postal est obligatoire.")]
+        public string CodePostal { get; set; } = "";
+
+        [Required(ErrorMessage = "La ville est obligatoire.")]
+        public string Ville { get; set; } = "";
+    }
+}

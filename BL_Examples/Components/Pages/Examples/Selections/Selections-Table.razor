@@ -1,0 +1,140 @@
+﻿@page "/examples/selection-table"
+@* @rendermode InteractiveServer *@
+
+<ExempleViewer NomFichier="Selections-Table.razor">
+    <h3>Exemple : Sélection multiple dans un tableau</h3>
+
+    @* Barre d'actions groupées (affichée uniquement quand au moins 1 élément est coché) *@
+    <div class="d-flex justify-content-between align-items-center mb-3" style="max-width: 750px; min-height: 38px;">
+        @if (idsSelectionnes.Any())
+        {
+            <div>
+                <span class="badge bg-primary fs-6 me-2">@idsSelectionnes.Count sélectionné(s)</span>
+                <button type="button" class="btn btn-sm btn-danger me-1" @onclick="SupprimerSelection">
+                    Supprimer la sélection
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => idsSelectionnes.Clear()">
+                    Tout désélectionner
+                </button>
+            </div>
+        }
+        else
+        {
+            <span class="text-muted small">Cochez une ou plusieurs lignes pour afficher les actions groupées.</span>
+        }
+    </div>
+
+    @* Tableau avec case à cocher globale en en-tête et par ligne *@
+    <div class="card shadow-sm" style="max-width: 750px;">
+        <table class="table table-hover mb-0 align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th style="width: 45px;" class="text-center">
+                        <input type="checkbox"
+                               class="form-check-input"
+                               checked="@EstToutSelectionne"
+                               disabled="@(!articles.Any())"
+                               @onchange="BasculerTout" />
+                    </th>
+                    <th>ID</th>
+                    <th>Article</th>
+                    <th>Catégorie</th>
+                    <th class="text-end">Prix (€)</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var article in articles)
+                {
+                    var estCoche = idsSelectionnes.Contains(article.Id);
+
+                    <tr class="@(estCoche ? "table-primary" : "")">
+                        <td class="text-center">
+                            <input type="checkbox"
+                                   class="form-check-input"
+                                   checked="@estCoche"
+                                   @onchange="() => BasculerLigne(article.Id)" />
+                        </td>
+                        <td>@article.Id</td>
+                        <td><strong>@article.Nom</strong></td>
+                        <td>@article.Categorie</td>
+                        <td class="text-end">@article.Prix.ToString("N2")</td>
+                    </tr>
+                }
+
+                @if (!articles.Any())
+                {
+                    <tr>
+                        <td colspan="5" class="text-center text-muted py-4">
+                            Aucun article restant.
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+
+    @* Récapitulatif en direct de ce qui est sélectionné *@
+    @if (ArticlesSelectionnes.Any())
+    {
+        <div class="alert alert-info mt-3" style="max-width: 750px;">
+            <h6 class="alert-heading fw-bold mb-2">
+                Articles sélectionnés (@ArticlesSelectionnes.Count) — Total : @ArticlesSelectionnes.Sum(a => a.Prix).ToString("C2")
+            </h6>
+            <ul class="mb-0 small">
+                @foreach (var item in ArticlesSelectionnes)
+                {
+                    <li><strong>#@item.Id</strong> - @item.Nom (@item.Categorie) : @item.Prix.ToString("C2")</li>
+                }
+            </ul>
+        </div>
+    }
+</ExempleViewer>
+
+@code {
+    private List<Article> ArticlesSelectionnes => articles
+        .Where(a => idsSelectionnes.Contains(a.Id))
+        .ToList();
+
+    private List<Article> articles =
+    [
+        new(1, "Clé dynamométrique", "Outillage", 89.90m),
+        new(2, "Revue Technique Peugeot 208", "Livre", 34.50m),
+        new(3, "Huile moteur 5W30 (5L)", "Automobile", 42.00m),
+        new(4, "Valise diagnostic OBD2", "Outillage", 129.00m),
+        new(5, "Chargeur de batterie", "Automobile", 55.00m)
+    ];
+
+    private HashSet<int> idsSelectionnes = [];
+
+    private bool EstToutSelectionne =>
+        articles.Any() && articles.All(a => idsSelectionnes.Contains(a.Id));
+
+    private void BasculerLigne(int id)
+    {
+        if (!idsSelectionnes.Add(id))
+        {
+            idsSelectionnes.Remove(id);
+        }
+    }
+
+    private void BasculerTout(ChangeEventArgs e)
+    {
+        bool cocher = e.Value is true;
+        if (cocher)
+        {
+            idsSelectionnes = articles.Select(a => a.Id).ToHashSet();
+        }
+        else
+        {
+            idsSelectionnes.Clear();
+        }
+    }
+
+    private void SupprimerSelection()
+    {
+        articles.RemoveAll(a => idsSelectionnes.Contains(a.Id));
+        idsSelectionnes.Clear();
+    }
+
+    public record Article(int Id, string Nom, string Categorie, decimal Prix);
+}

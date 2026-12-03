@@ -1,0 +1,132 @@
+﻿@page "/examples/cards"
+@* @rendermode InteractiveServer *@
+
+<ExempleViewer NomFichier="Card.razor">
+    <h3>Exemple : Cartes (Cards) &amp; Grille responsive</h3>
+
+    @* BARRE DE FILTRES PAR CATÉGORIE + RECHERCHE *@
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4" style="max-width: 1000px;">
+        <div class="btn-group flex-wrap" role="group">
+            @foreach (var cat in Categories)
+            {
+                var count = cat == "Toutes" ? produits.Count : produits.Count(p => p.Categorie == cat);
+                <button type="button"
+                        class="btn @(categorieActive == cat ? "btn-primary" : "btn-outline-primary")"
+                        @onclick="() => categorieActive = cat">
+                    @cat <span class="badge bg-light text-dark ms-1">@count</span>
+                </button>
+            }
+        </div>
+
+        <div style="width: 260px;">
+            <input type="search"
+                   class="form-control"
+                   placeholder="Filtrer par nom..."
+                   @bind="recherche"
+                   @bind:event="oninput" />
+        </div>
+    </div>
+
+    @* GRILLE DE CARTES RESPONSIVE *@
+    @if (ProduitsFiltres.Any())
+    {
+        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4" style="max-width: 1000px;">
+            @foreach (var produit in ProduitsFiltres)
+            {
+                <div class="col">
+                    <div class="card h-100 shadow-sm">
+                        @* En-tête visuel coloré (remplaçable par une <img>) *@
+                        <div class="card-img-top @produit.CssCouleur text-white d-flex justify-content-between align-items-start p-3"
+                             style="height: 110px;">
+                            <span class="badge bg-dark bg-opacity-75">@produit.Categorie</span>
+                            <button type="button"
+                                    class="btn btn-sm @(produit.EstFavori ? "btn-danger" : "btn-light")"
+                                    title="Favori"
+                                    @onclick="() => produit.EstFavori = !produit.EstFavori">
+                                @(produit.EstFavori ? "♥" : "♡")
+                            </button>
+                        </div>
+
+                        @* Corps de la carte *@
+                        <div class="card-body d-flex flex-column">
+                            <h5 class="card-title">@produit.Titre</h5>
+                            <p class="card-text text-muted small flex-grow-1">
+                                @produit.Description
+                            </p>
+                            <div class="d-flex justify-content-between align-items-center mt-2">
+                                <span class="fs-5 fw-bold text-primary">@produit.Prix.ToString("C2")</span>
+                                @if (produit.EnStock)
+                                {
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle">En stock</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Rupture</span>
+                                }
+                            </div>
+                        </div>
+
+                        @* Pied de carte *@
+                        <div class="card-footer bg-white border-top-0 pt-0 pb-3">
+                            <button type="button"
+                                    class="btn btn-outline-primary w-100"
+                                    disabled="@(!produit.EnStock)"
+                                    @onclick="() => dernierAjout = produit.Titre">
+                                @(produit.EnStock ? "Sélectionner" : "Indisponible")
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="alert alert-secondary text-center py-4" style="max-width: 1000px;">
+            Aucun produit ne correspond à votre recherche.
+        </div>
+    }
+
+    @if (!string.IsNullOrEmpty(dernierAjout))
+    {
+        <div class="alert alert-success mt-4" style="max-width: 1000px;">
+            Produit sélectionné : <strong>@dernierAjout</strong>
+        </div>
+    }
+</ExempleViewer>
+
+@code {
+    private string categorieActive = "Toutes";
+    private string recherche = "";
+    private string? dernierAjout;
+
+    private List<string> Categories => ["Toutes", .. produits.Select(p => p.Categorie).Distinct()];
+
+    private List<ProduitCard> produits =
+    [
+        new(1, "Clé dynamométrique 1/2\"", "Outillage", "Plage 20 à 200 Nm avec coffret de rangement.", 89.90m, true, "bg-primary"),
+        new(2, "Revue Technique Peugeot 208", "Livre", "Entretien complet, schémas électriques et couples de serrage.", 34.50m, true, "bg-success"),
+        new(3, "Huile moteur 5W30 Synthèse", "Automobile", "Bidon de 5 litres norme ACEA C3 pour moteurs essence et diesel.", 42.00m, false, "bg-dark"),
+        new(4, "Valise diagnostic OBD2", "Outillage", "Lecture et effacement des codes défauts moteur en temps réel.", 129.00m, true, "bg-info"),
+        new(5, "Chargeur de batterie 12V", "Automobile", "Maintien de charge intelligent avec écran LCD.", 55.00m, true, "bg-secondary"),
+        new(6, "Guide de la mécanique auto", "Livre", "Les bases illustrées pas à pas pour débutants.", 24.90m, true, "bg-warning")
+    ];
+
+    private IEnumerable<ProduitCard> ProduitsFiltres => produits
+        .Where(p => categorieActive == "Toutes" || p.Categorie == categorieActive)
+        .Where(p => string.IsNullOrWhiteSpace(recherche)
+                 || p.Titre.Contains(recherche, StringComparison.OrdinalIgnoreCase)
+                 || p.Description.Contains(recherche, StringComparison.OrdinalIgnoreCase));
+
+    public class ProduitCard(int id, string titre, string categorie, string description, decimal prix, bool enStock, string cssCouleur)
+    {
+        public int Id { get; set; } = id;
+        public string Titre { get; set; } = titre;
+        public string Categorie { get; set; } = categorie;
+        public string Description { get; set; } = description;
+        public decimal Prix { get; set; } = prix;
+        public bool EnStock { get; set; } = enStock;
+        public string CssCouleur { get; set; } = cssCouleur;
+        public bool EstFavori { get; set; }
+    }
+}

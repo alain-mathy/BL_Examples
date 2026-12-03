@@ -1,0 +1,189 @@
+﻿@page "/exemples/register"
+@using System.ComponentModel.DataAnnotations
+
+<ExempleViewer NomFichier="Register.razor">
+    <div class="d-flex justify-content-center align-items-center py-3">
+        <div class="card shadow-sm border-0 w-100" style="max-width: 520px;">
+            <div class="card-body p-4 p-md-5">
+                @* EN-TÊTE *@
+                <div class="text-center mb-4">
+                    <div class="d-inline-flex align-items-center justify-content-center bg-success text-white rounded-circle mb-3"
+                         style="width: 52px; height: 52px; font-size: 1.4rem;">
+                        ✨
+                    </div>
+                    <h4 class="fw-bold mb-1">Créer un compte</h4>
+                    <p class="text-muted small mb-0">Rejoignez la plateforme en quelques secondes</p>
+                </div>
+
+                @if (inscriptionReussie)
+                {
+                    <div class="alert alert-success text-center py-4">
+                        <h5 class="fw-bold mb-2">🎉 Compte créé avec succès !</h5>
+                        <p class="small mb-3">
+                            Bienvenue <strong>@modele.Prenom @modele.Nom</strong>.<br />
+                            Un e-mail de confirmation a été envoyé à <strong>@modele.Email</strong>.
+                        </p>
+                        <button type="button" class="btn btn-sm btn-outline-success" @onclick="Reinitialiser">
+                            Tester une nouvelle inscription
+                        </button>
+                    </div>
+                }
+                else
+                {
+                    <EditForm Model="@modele" OnValidSubmit="CreerCompte" FormName="RegisterForm">
+                        <DataAnnotationsValidator />
+
+                        @* PRÉNOM & NOM RESPONSIVE *@
+                        <div class="row g-3 mb-3">
+                            <div class="col-sm-6">
+                                <label class="form-label small fw-bold">Prénom</label>
+                                <InputText @bind-Value="modele.Prenom" class="form-control" placeholder="Jean" />
+                                <ValidationMessage For="@(() => modele.Prenom)" class="text-danger small" />
+                            </div>
+                            <div class="col-sm-6">
+                                <label class="form-label small fw-bold">Nom</label>
+                                <InputText @bind-Value="modele.Nom" class="form-control" placeholder="Dupont" />
+                                <ValidationMessage For="@(() => modele.Nom)" class="text-danger small" />
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Adresse e-mail professionnelle</label>
+                            <InputText @bind-Value="modele.Email" type="email" class="form-control" placeholder="jean.dupont@entreprise.be" />
+                            <ValidationMessage For="@(() => modele.Email)" class="text-danger small" />
+                        </div>
+
+                        @* MOT DE PASSE + INDICATEUR DE FORCE EN DIRECT *@
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Mot de passe</label>
+                            <div class="input-group">
+                                <input type="@(afficherMdp ? "text" : "password")"
+                                       class="form-control"
+                                       placeholder="Minimum 8 caractères"
+                                       value="@modele.MotDePasse"
+                                       @oninput="(e) => modele.MotDePasse = e.Value?.ToString() ?? string.Empty" />
+                                <button type="button"
+                                        class="btn btn-outline-secondary"
+                                        @onclick="() => afficherMdp = !afficherMdp">
+                                    @(afficherMdp ? "🙈" : "👁️")
+                                </button>
+                            </div>
+
+                            @* Barre de force *@
+                            @if (!string.IsNullOrEmpty(modele.MotDePasse))
+                            {
+                                var force = CalculerForceMotDePasse(modele.MotDePasse);
+                                <div class="progress mt-2" style="height: 5px;">
+                                    <div class="progress-bar @force.CssClass" style="width: @force.Pourcentage%"></div>
+                                </div>
+                                <small class="text-muted" style="font-size: 0.75rem;">
+                                    Robustesse : <strong>@force.Libelle</strong>
+                                </small>
+                            }
+                            <ValidationMessage For="@(() => modele.MotDePasse)" class="text-danger small d-block" />
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">Confirmer le mot de passe</label>
+                            <InputText @bind-Value="modele.ConfirmationMotDePasse"
+                                       type="@(afficherMdp ? "text" : "password")"
+                                       class="form-control"
+                                       placeholder="Répétez le mot de passe" />
+                            <ValidationMessage For="@(() => modele.ConfirmationMotDePasse)" class="text-danger small" />
+                        </div>
+
+                        <div class="form-check mb-4">
+                            <InputCheckbox @bind-Value="modele.AccepterConditions" class="form-check-input" id="cguCheck" />
+                            <label class="form-check-label small text-muted" for="cguCheck">
+                                J'accepte les <span class="text-decoration-underline">conditions d'utilisation</span> et la politique de confidentialité.
+                            </label>
+                            <ValidationMessage For="@(() => modele.AccepterConditions)" class="text-danger small d-block" />
+                        </div>
+
+                        <button type="submit" class="btn btn-success w-100 py-2 fw-bold" disabled="@enChargement">
+                            @if (enChargement)
+                            {
+                                <span class="spinner-border spinner-border-sm me-2" role="status"></span>
+                                <span>Création du compte...</span>
+                            }
+                            else
+                            {
+                                <span>S'inscrire</span>
+                            }
+                        </button>
+                    </EditForm>
+                }
+
+                @* PIED DE CARTE *@
+                <div class="text-center mt-4 pt-3 border-top">
+                    <span class="text-muted small">Vous avez déjà un compte ?</span>
+                    <a href="/exemples/login" class="small fw-bold text-decoration-none ms-1">
+                        Se connecter
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</ExempleViewer>
+
+@code {
+    private RegisterModel modele = new();
+    private bool afficherMdp;
+    private bool enChargement;
+    private bool inscriptionReussie;
+
+    private async Task CreerCompte()
+    {
+        enChargement = true;
+        await Task.Delay(600);
+        enChargement = false;
+        inscriptionReussie = true;
+    }
+
+    private void Reinitialiser()
+    {
+        modele = new RegisterModel();
+        inscriptionReussie = false;
+    }
+
+    private static (int Pourcentage, string Libelle, string CssClass) CalculerForceMotDePasse(string mdp)
+    {
+        int score = 0;
+        if (mdp.Length >= 8) score++;
+        if (mdp.Any(char.IsUpper)) score++;
+        if (mdp.Any(char.IsDigit)) score++;
+        if (mdp.Any(ch => !char.IsLetterOrDigit(ch))) score++;
+
+        return score switch
+        {
+            <= 1 => (25, "Faible", "bg-danger"),
+            2 => (50, "Moyenne", "bg-warning"),
+            3 => (75, "Bonne", "bg-info"),
+            _ => (100, "Excellente", "bg-success")
+        };
+    }
+
+    public class RegisterModel
+    {
+        [Required(ErrorMessage = "Le prénom est obligatoire.")]
+        public string Prenom { get; set; } = "";
+
+        [Required(ErrorMessage = "Le nom est obligatoire.")]
+        public string Nom { get; set; } = "";
+
+        [Required(ErrorMessage = "L'adresse e-mail est obligatoire.")]
+        [EmailAddress(ErrorMessage = "Adresse e-mail invalide.")]
+        public string Email { get; set; } = "";
+
+        [Required(ErrorMessage = "Le mot de passe est obligatoire.")]
+        [MinLength(8, ErrorMessage = "Minimum 8 caractères.")]
+        public string MotDePasse { get; set; } = "";
+
+        [Required(ErrorMessage = "Veuillez confirmer le mot de passe.")]
+        [Compare(nameof(MotDePasse), ErrorMessage = "Les deux mots de passe ne correspondent pas.")]
+        public string ConfirmationMotDePasse { get; set; } = "";
+
+        [Range(typeof(bool), "true", "true", ErrorMessage = "Vous devez accepter les conditions.")]
+        public bool AccepterConditions { get; set; }
+    }
+}

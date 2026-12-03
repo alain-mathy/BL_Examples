@@ -1,0 +1,157 @@
+﻿@page "/examples/graph"
+@* @rendermode InteractiveServer *@
+@using System.Globalization
+
+<ExempleViewer NomFichier="Graph.razor">
+    <h3>Exemple : Graphiques simples (100 % HTML/CSS + Blazor)</h3>
+
+    <div class="mb-3">
+        <button type="button" class="btn btn-sm btn-outline-primary" @onclick="GenererDonneesAleatoires">
+            🔄 Simuler de nouvelles données
+        </button>
+    </div>
+
+    <div class="row g-4" style="max-width: 950px;">
+        @* 1. GRAPHIQUE EN BARRES VERTICALES *@
+        <div class="col-md-7">
+            <div class="card p-4 shadow-sm h-100">
+                <h5 class="mb-1">1. Ventes mensuelles (Barres verticales)</h5>
+                <p class="text-muted small mb-4">Hauteur calculée en % par rapport au mois record.</p>
+
+                @{
+                    var maxVente = ventesMensuelles.Max(v => v.Montant);
+                }
+
+                <div class="d-flex align-items-end justify-content-around border-bottom pb-2 pt-4" style="height: 240px;">
+                    @foreach (var item in ventesMensuelles)
+                    {
+                        var hauteurPct = maxVente > 0 ? (int)Math.Round(item.Montant / maxVente * 100) : 0;
+
+                        <div class="d-flex flex-column align-items-center" style="width: 14%;">
+                            <small class="fw-bold text-primary mb-1">@item.Montant.ToString("N0") €</small>
+                            <div class="w-100 bg-primary rounded-top"
+                                 style="height: @(hauteurPct * 1.6)px; transition: height 0.4s ease;"
+                                 title="@item.Mois : @item.Montant.ToString("C2")">
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                @* Étiquettes des mois sous l'axe *@
+                <div class="d-flex justify-content-around pt-2">
+                    @foreach (var item in ventesMensuelles)
+                    {
+                        <div class="text-center small fw-bold text-muted" style="width: 14%;">
+                            @item.Mois
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        @* 2. GRAPHIQUE CAMEMBERT / DONUT (CSS conic-gradient) *@
+        <div class="col-md-5">
+            <div class="card p-4 shadow-sm h-100">
+                <h5 class="mb-1">2. Répartition par catégorie (Donut)</h5>
+                <p class="text-muted small mb-3">Généré via CSS <code>conic-gradient</code>.</p>
+
+                <div class="d-flex flex-column align-items-center my-auto">
+                    @* Cercle Donut *@
+                    <div class="rounded-circle d-flex align-items-center justify-content-center shadow-sm mb-4"
+                         style="width: 170px; height: 170px; background: @ConstruireConicGradient();">
+                        <div class="rounded-circle bg-white d-flex flex-column align-items-center justify-content-center"
+                             style="width: 100px; height: 100px;">
+                            <small class="text-muted">Total</small>
+                            <strong>@categories.Sum(c => c.Valeur)</strong>
+                        </div>
+                    </div>
+
+                    @* Légende *@
+                    <div class="w-100">
+                        @{
+                            var totalCat = categories.Sum(c => c.Valeur);
+                        }
+                        @foreach (var cat in categories)
+                        {
+                            var pct = totalCat > 0 ? Math.Round((double)cat.Valeur / totalCat * 100, 1) : 0;
+                            <div class="d-flex justify-content-between align-items-center small mb-1">
+                                <span>
+                                    <span class="d-inline-block rounded-circle me-2"
+                                          style="width: 10px; height: 10px; background-color: @cat.CouleurHex;"></span>
+                                    @cat.Nom
+                                </span>
+                                <strong>@cat.Valeur (@pct %)</strong>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</ExempleViewer>
+
+@code {
+    private List<VenteMois> ventesMensuelles =
+    [
+        new("Jan", 1200m),
+        new("Fév", 1850m),
+        new("Mar", 1500m),
+        new("Avr", 2400m),
+        new("Mai", 2100m),
+        new("Juin", 2950m)
+    ];
+
+    private List<CategoriePart> categories =
+    [
+        new("Outillage", 45, "#0d6efd"),
+        new("Automobile", 35, "#198754"),
+        new("Livres", 20, "#ffc107")
+    ];
+
+    private string ConstruireConicGradient()
+    {
+        var total = categories.Sum(c => c.Valeur);
+        if (total == 0) return "#e9ecef";
+
+        var segments = new List<string>();
+        double cumulPct = 0;
+
+        foreach (var cat in categories)
+        {
+            var debut = cumulPct.ToString("F2", CultureInfo.InvariantCulture);
+            cumulPct += (double)cat.Valeur / total * 100;
+            var fin = cumulPct.ToString("F2", CultureInfo.InvariantCulture);
+
+            segments.Add($"{cat.CouleurHex} {debut}% {fin}%");
+        }
+
+        return $"conic-gradient({string.Join(", ", segments)})";
+    }
+
+    private void GenererDonneesAleatoires()
+    {
+        var rng = Random.Shared;
+        foreach (var v in ventesMensuelles)
+        {
+            v.Montant = rng.Next(600, 3500);
+        }
+
+        foreach (var c in categories)
+        {
+            c.Valeur = rng.Next(10, 80);
+        }
+    }
+
+    public class VenteMois(string mois, decimal montant)
+    {
+        public string Mois { get; set; } = mois;
+        public decimal Montant { get; set; } = montant;
+    }
+
+    public class CategoriePart(string nom, int valeur, string couleurHex)
+    {
+        public string Nom { get; set; } = nom;
+        public int Valeur { get; set; } = valeur;
+        public string CouleurHex { get; set; } = couleurHex;
+    }
+}

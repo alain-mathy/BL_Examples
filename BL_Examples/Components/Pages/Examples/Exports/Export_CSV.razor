@@ -1,0 +1,99 @@
+﻿@page "/examples/export-csv"
+@using System.Text
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<ExempleViewer NomFichier="Export_CSV.razor">
+    <h3>Exemple : Export CSV (« Enregistrer sous... »)</h3>
+    <p class="text-muted small mb-3">
+        Ouvre la fenêtre native du système pour choisir le dossier de destination et le nom du fichier <code>.csv</code>.
+    </p>
+
+    <div style="max-width: 700px;">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <span class="fw-bold">@articles.Count article(s) prêt(s) à exporter</span>
+
+            <button type="button" class="btn btn-success" @onclick="ExporterCsv">
+                💾 Enregistrer le CSV sous...
+            </button>
+        </div>
+
+        @if (!string.IsNullOrEmpty(statut))
+        {
+            <div class="alert alert-info py-2 small">@statut</div>
+        }
+
+        <table class="table table-sm table-bordered table-striped">
+            <thead class="table-dark">
+                <tr>
+                    <th>Référence</th>
+                    <th>Désignation</th>
+                    <th>Catégorie</th>
+                    <th class="text-end">Prix TVAC</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var art in articles)
+                {
+                    <tr>
+                        <td>@art.Reference</td>
+                        <td>@art.Nom</td>
+                        <td>@art.Categorie</td>
+                        <td class="text-end">@art.Prix.ToString("C2")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</ExempleViewer>
+
+@code {
+    private IJSObjectReference? jsModule;
+    private string? statut;
+
+    private List<ArticleExport> articles =
+    [
+        new("REF-001", "Clé dynamométrique 1/2\"", "Outillage", 89.90m),
+        new("REF-002", "Valise diagnostic OBD2", "Automobile", 129.00m),
+        new("REF-003", "Chargeur batterie intelligent", "Électricité", 55.50m),
+        new("REF-004", "Coffret douilles 94 pièces", "Outillage", 74.00m)
+    ];
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            jsModule = await JS.InvokeAsync<IJSObjectReference>(
+                "import", "./Components/Pages/Examples/Exports/Export_CSV.razor.js");
+        }
+    }
+
+    private async Task ExporterCsv()
+    {
+        if (jsModule is null) return;
+
+        var sb = new StringBuilder();
+        sb.AppendLine("Reference;Designation;Categorie;Prix_EUR");
+
+        foreach (var art in articles)
+        {
+            var nomPropre = art.Nom.Replace("\"", "\"\"");
+            sb.AppendLine($"\"{art.Reference}\";\"{nomPropre}\";\"{art.Categorie}\";{art.Prix:F2}");
+        }
+
+        var bom = Encoding.UTF8.GetPreamble();
+        var totalBytes = bom.Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
+        var base64 = Convert.ToBase64String(totalBytes);
+
+        var nomDefaut = $"export-articles-{DateTime.Now:yyyyMMdd}.csv";
+        statut = await jsModule.InvokeAsync<string>(
+            "enregistrerSous", nomDefaut, "text/csv", ".csv", base64);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (jsModule is not null) await jsModule.DisposeAsync();
+    }
+
+    public record ArticleExport(string Reference, string Nom, string Categorie, decimal Prix);
+}

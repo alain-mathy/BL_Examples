@@ -1,0 +1,147 @@
+﻿@using System.Text.RegularExpressions
+@implements IAsyncDisposable
+@inject IWebHostEnvironment Env
+@inject IJSRuntime JS
+
+<div class="container-fluid py-2">
+    <div class="d-flex justify-content-between align-items-center bg-dark text-white px-3 py-2 rounded mb-3">
+        <div class="d-flex align-items-center gap-2">
+            <span class="badge bg-primary">Exemple</span>
+            <strong>@NomFichier</strong>
+        </div>
+
+        <div class="d-flex gap-2">
+            <button type="button" class="btn btn-sm btn-outline-light" @onclick="ChargerCode">
+                ↻ Relire
+            </button>
+            <button type="button"
+                    class="btn btn-sm @(estCopie ? "btn-info text-dark fw-bold" : "btn-outline-info")"
+                    @onclick="CopierCodePropre"
+                    title="Copie le code prêt à l'emploi sans la balise ExempleViewer">
+                @(estCopie ? "✓ Code propre copié !" : "📋 Copier le code")
+            </button>
+            <button type="button" class="btn btn-sm btn-success" @onclick="EnregistrerCode">
+                💾 Enregistrer &amp; Réexécuter
+            </button>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(message))
+    {
+        <div class="alert alert-info py-1 px-3 small mb-2">@message</div>
+    }
+
+    <div class="row g-3" style="height: calc(100vh - 150px);">
+        <div class="col-lg-6 d-flex flex-column h-100">
+            <div class="card shadow-sm h-100 d-flex flex-column">
+                <div class="card-header bg-secondary text-white py-1 px-3">
+                    <small class="fw-bold">Code source (.razor)</small>
+                </div>
+                <textarea class="form-control font-monospace border-0 rounded-0 flex-grow-1 p-3 bg-dark text-light"
+                          style="resize: none; font-size: 0.85rem; line-height: 1.4;"
+                          spellcheck="false"
+                          @bind="codeSource">
+                </textarea>
+            </div>
+        </div>
+
+        <div class="col-lg-6 d-flex flex-column h-100">
+            <div class="card shadow-sm h-100 d-flex flex-column">
+                <div class="card-header bg-primary text-white py-1 px-3">
+                    <small class="fw-bold">Exécution</small>
+                </div>
+                <div class="card-body overflow-auto p-3">
+                    @ChildContent
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string NomFichier { get; set; } = "";
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    private IJSObjectReference? jsModule;
+    private string codeSource = "";
+    private string? cheminComplet;
+    private string? message;
+    private bool estCopie;
+
+    protected override async Task OnInitializedAsync() => await ChargerCode();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            jsModule = await JS.InvokeAsync<IJSObjectReference>(
+                "import", "./Components/Layout/ExempleViewer.razor.js");
+        }
+    }
+
+    private async Task ChargerCode()
+    {
+        message = null;
+        var dossierPages = Path.Combine(Env.ContentRootPath, "Components", "Pages");
+        cheminComplet = Directory.Exists(dossierPages)
+            ? Directory.GetFiles(dossierPages, NomFichier, SearchOption.AllDirectories).FirstOrDefault()
+            : null;
+
+        codeSource = cheminComplet is not null
+            ? await File.ReadAllTextAsync(cheminComplet)
+            : $"// Fichier {NomFichier} introuvable.";
+    }
+
+    private async Task CopierCodePropre()
+    {
+        if (jsModule is null) return;
+
+        var codePropre = NettoyerCodeExempleViewer(codeSource);
+        await jsModule.InvokeVoidAsync("copierTexte", codePropre);
+        estCopie = true;
+
+        await Task.Delay(2000);
+        estCopie = false;
+    }
+
+    private static string NettoyerCodeExempleViewer(string source)
+    {
+        // 1. Repère la balise ouvrante <ExempleViewer ...> et la balise fermante </ExempleViewer>
+        var matchOuvrant = Regex.Match(source, @"^[ \t]*<ExempleViewer\b[^>]*>\r?\n?", RegexOptions.Multiline);
+        var matchFermant = Regex.Match(source, @"^[ \t]*</ExempleViewer>\r?\n?", RegexOptions.Multiline);
+
+        if (!matchOuvrant.Success || !matchFermant.Success || matchFermant.Index <= matchOuvrant.Index)
+        {
+            return source;
+        }
+
+        var avant = source[..matchOuvrant.Index];
+        var interieur = source.Substring(
+            matchOuvrant.Index + matchOuvrant.Length,
+            matchFermant.Index - (matchOuvrant.Index + matchOuvrant.Length));
+        var apres = source[(matchFermant.Index + matchFermant.Length)..];
+
+        // 2. Retire les 4 espaces d'indentation ajoutés à l'intérieur de <ExempleViewer>
+        var interieurDesindente = Regex.Replace(interieur, @"^(    |\t)", "", RegexOptions.Multiline);
+
+        return avant + interieurDesindente + apres;
+    }
+
+    private async Task EnregistrerCode()
+    {
+        if (cheminComplet is null) return;
+        message = "Recompilation en cours...";
+        await File.WriteAllTextAsync(cheminComplet, codeSource);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (jsModule is not null)
+        {
+            await jsModule.DisposeAsync();
+        }
+    }
+}

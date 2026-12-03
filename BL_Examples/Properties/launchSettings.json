@@ -1,0 +1,27 @@
+{
+  "$schema": "https://schemastore.org",
+  "profiles": {
+    "Blazor Watch (F5)": {
+      "commandName": "Executable",
+      "executablePath": "dotnet",
+      //"commandLineArgs": "watch --no-hot-reload --non-interactive --launch-profile https",
+      "commandLineArgs": "watch --non-interactive --launch-profile https",
+      "workingDirectory": "$(ProjectDir)"
+      //"environmentVariables": {
+      //  "DOTNET_USE_POLLING_FILE_WATCHER": "true"
+      //}
+    },
+    "https": {
+      "commandName": "Project",
+      "dotnetRunMessages": true,
+      "launchBrowser": true,
+      "applicationUrl": "https://localhost:7278;http://localhost:5029",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    }
+  }
+}
+
+
+  

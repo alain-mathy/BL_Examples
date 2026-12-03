@@ -1,0 +1,156 @@
+﻿@page "/exemples/debounce"
+@implements IDisposable
+
+<ExempleViewer NomFichier="Debounce.razor">
+    <h3>Exemple : Recherche avec Debounce (500 ms)</h3>
+    <p class="text-muted small mb-3">
+        Tapez un mot rapidement : la recherche ne se déclenche qu'une seule fois, <strong>500 ms après la fin de votre frappe</strong>.
+    </p>
+
+    <div class="card p-4 shadow-sm" style="max-width: 650px;">
+        @* CHAMP DE RECHERCHE AVEC DEBOUNCE *@
+        <div class="mb-3">
+            <label class="form-label fw-bold small">Rechercher un client ou une ville</label>
+            <div class="input-group">
+                <input type="search"
+                       class="form-control"
+                       placeholder="Ex: Namur, Bruxelles, Dupont..."
+                       value="@texteSaisi"
+                       @oninput="GererFrappe" />
+
+                @if (enAttenteFrappe || rechercheEnCours)
+                {
+                    <span class="input-group-text bg-white">
+                        <span class="spinner-border spinner-border-sm text-primary" role="status"></span>
+                    </span>
+                }
+            </div>
+            <div class="form-text d-flex justify-content-between">
+                <span>
+                    @if (enAttenteFrappe)
+                    {
+                        <span class="text-warning">⏳ Attente fin de frappe (500 ms)...</span>
+                    }
+                    else if (rechercheEnCours)
+                    {
+                        <span class="text-primary">🔍 Interrogation de la base...</span>
+                    }
+                    else
+                    {
+                        <span class="text-success">✓ Prêt (@resultats.Count résultat(s))</span>
+                    }
+                </span>
+                <span class="text-muted">Requêtes évitées : <strong>@requetesEvitees</strong> | Exécutées : <strong>@requetesExecutees</strong></span>
+            </div>
+        </div>
+
+        @* RÉSULTATS *@
+        <ul class="list-group">
+            @foreach (var item in resultats)
+            {
+                <li class="list-group-item d-flex justify-content-between align-items-center">
+                    <span>
+                        <strong>@item.Nom</strong>
+                        <span class="text-muted small ms-2">(@item.Ville)</span>
+                    </span>
+                    <span class="badge bg-light text-dark border">@item.CodePostal</span>
+                </li>
+            }
+
+            @if (!resultats.Any() && !enAttenteFrappe && !rechercheEnCours)
+            {
+                <li class="list-group-item text-center text-muted py-3">
+                    Aucun résultat pour « @texteSaisi ».
+                </li>
+            }
+        </ul>
+    </div>
+</ExempleViewer>
+
+@code {
+    private CancellationTokenSource? debounceCts;
+
+    private string texteSaisi = "";
+    private bool enAttenteFrappe;
+    private bool rechercheEnCours;
+    private int requetesEvitees;
+    private int requetesExecutees;
+
+    private List<ClientDemo> donnees =
+    [
+        new("Garage Dupont", "Namur", "5000"),
+        new("Atelier Meuse Auto", "Fernelmont", "5380"),
+        new("Carrosserie Centrale", "Bruxelles", "1000"),
+        new("Pneus Express", "Liège", "4000"),
+        new("Auto Service Ardennes", "Bastogne", "6600"),
+        new("Mécanique Générale", "Charleroi", "6000"),
+        new("Diagnostic Pro", "Wavre", "1300"),
+        new("Station Technique", "Andenne", "5300")
+    ];
+
+    private List<ClientDemo> resultats = [];
+
+    protected override void OnInitialized()
+    {
+        resultats = donnees;
+    }
+
+    private async Task GererFrappe(ChangeEventArgs e)
+    {
+        texteSaisi = e.Value?.ToString() ?? "";
+
+        // 1. Si un délai précédent était en cours, on l'annule immédiatement
+        if (debounceCts is not null)
+        {
+            await debounceCts.CancelAsync();
+            debounceCts.Dispose();
+            requetesEvitees++;
+        }
+
+        debounceCts = new CancellationTokenSource();
+        var token = debounceCts.Token;
+
+        try
+        {
+            enAttenteFrappe = true;
+
+            // 2. Attend 500 ms sans nouvelle frappe
+            await Task.Delay(500, token);
+
+            enAttenteFrappe = false;
+            rechercheEnCours = true;
+            StateHasChanged();
+
+            // 3. Simule un appel API ou base de données (200 ms)
+            await Task.Delay(200, token);
+
+            requetesExecutees++;
+            resultats = string.IsNullOrWhiteSpace(texteSaisi)
+                ? donnees
+                : donnees.Where(c =>
+                    c.Nom.Contains(texteSaisi, StringComparison.OrdinalIgnoreCase) ||
+                    c.Ville.Contains(texteSaisi, StringComparison.OrdinalIgnoreCase) ||
+                    c.CodePostal.Contains(texteSaisi, StringComparison.OrdinalIgnoreCase)).ToList();
+        }
+        catch (TaskCanceledException)
+        {
+            // Normal : l'utilisateur a tapé une nouvelle lettre avant la fin des 500 ms
+        }
+        finally
+        {
+            if (!token.IsCancellationRequested)
+            {
+                enAttenteFrappe = false;
+                rechercheEnCours = false;
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        debounceCts?.Cancel();
+        debounceCts?.Dispose();
+    }
+
+    public record ClientDemo(string Nom, string Ville, string CodePostal);
+}

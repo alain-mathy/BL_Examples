@@ -1,0 +1,54 @@
+﻿<div class="card p-3 shadow-sm bg-light">
+    <label class="form-label fw-bold mb-2">@Libelle</label>
+
+    <div class="input-group" style="max-width: 220px;">
+        <button type="button"
+                class="btn btn-outline-danger"
+                disabled="@(Valeur <= Min)"
+                @onclick="() => ChangerValeur(Valeur - 1)">
+            -
+        </button>
+
+        <span class="form-control text-center fw-bold bg-white">
+            @Valeur
+        </span>
+
+        <button type="button"
+                class="btn btn-outline-success"
+                disabled="@(Valeur >= Max)"
+                @onclick="() => ChangerValeur(Valeur + 1)">
+            +
+        </button>
+    </div>
+
+    <small class="text-muted mt-1">Bornes : @Min à @Max</small>
+</div>
+
+@code {
+    [Parameter]
+    public string Libelle { get; set; } = "Quantité";
+
+    [Parameter]
+    public int Min { get; set; } = 0;
+
+    [Parameter]
+    public int Max { get; set; } = 20;
+
+    // 1. Le paramètre de valeur
+    [Parameter]
+    public int Valeur { get; set; }
+
+    // 2. L'événement OBLIGATOIREMENT nommé [NomDuParametre]Changed
+    [Parameter]
+    public EventCallback<int> ValeurChanged { get; set; }
+
+    private async Task ChangerValeur(int nouvelleValeur)
+    {
+        var valeurBornee = Math.Clamp(nouvelleValeur, Min, Max);
+        if (valeurBornee != Valeur)
+        {
+            Valeur = valeurBornee;
+            await ValeurChanged.InvokeAsync(Valeur);
+        }
+    }
+}

@@ -1,0 +1,39 @@
+﻿@page "/examples/grid-simple"
+@* @rendermode InteractiveServer *@
+@using Microsoft.AspNetCore.Components.QuickGrid
+
+<ExempleViewer NomFichier="GridSimple.razor">
+    <h3>QuickGrid Simple</h3>
+
+    <div class="card shadow-sm" style="max-width: 800px;">
+        <QuickGrid Items="@articles.AsQueryable()" Class="table table-striped table-hover mb-0">
+            <PropertyColumn Property="@(a => a.Id)" Title="ID" />
+            <PropertyColumn Property="@(a => a.Nom)" Title="Article" />
+            <PropertyColumn Property="@(a => a.Categorie)" Title="Catégorie" />
+            <PropertyColumn Property="@(a => a.Prix)" Title="Prix (€)" Format="N2" />
+            <TemplateColumn Title="Disponibilité">
+                @if (context.EnStock)
+                {
+                    <span class="badge bg-success">En stock</span>
+                }
+                else
+                {
+                    <span class="badge bg-danger">Rupture</span>
+                }
+            </TemplateColumn>
+        </QuickGrid>
+    </div>
+</ExempleViewer>
+
+@code {
+    private List<Article> articles =
+    [
+        new(1, "Clé dynamométrique", "Outillage", 89.90m, true),
+        new(2, "Revue Technique Peugeot 208", "Livre", 34.50m, true),
+        new(3, "Huile moteur 5W30 (5L)", "Automobile", 42.00m, false),
+        new(4, "Valise diagnostic OBD2", "Outillage", 129.00m, true),
+        new(5, "Chargeur de batterie", "Automobile", 55.00m, true)
+    ];
+
+    public record Article(int Id, string Nom, string Categorie, decimal Prix, bool EnStock);
+}

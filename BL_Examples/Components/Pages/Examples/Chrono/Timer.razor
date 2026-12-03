@@ -1,0 +1,134 @@
+﻿@page "/examples/timer"
+@* @rendermode InteractiveServer *@
+@implements IDisposable
+
+<ExempleViewer NomFichier="Timer.razor">
+    <h3>Exemple : Timer, Compte à rebours &amp; Horloge en direct</h3>
+
+    <div class="row g-4" style="max-width: 800px;">
+        @* 1. COMPTE À REBOURS INTERACTIF *@
+        <div class="col-md-7">
+            <div class="card p-4 shadow-sm text-center h-100">
+                <h5 class="mb-3">1. Compte à rebours</h5>
+
+                @* Affichage grand format *@
+                <div class="display-4 fw-bold my-3 @(secondesRestantes == 0 ? "text-danger" : enCours ? "text-primary" : "text-dark")">
+                    @TimeSpan.FromSeconds(secondesRestantes).ToString(@"mm\:ss")
+                </div>
+
+                @if (secondesRestantes == 0)
+                {
+                    <div class="alert alert-danger py-2 mb-3">
+                        Temps écoulé !
+                    </div>
+                }
+
+                @* Boutons de contrôle *@
+                <div class="d-flex justify-content-center gap-2 mb-3">
+                    @if (!enCours)
+                    {
+                        <button class="btn btn-success" @onclick="Demarrer" disabled="@(secondesRestantes == 0)">
+                            Démarrer
+                        </button>
+                    }
+                    else
+                    {
+                        <button class="btn btn-warning" @onclick="Pause">
+                            Pause
+                        </button>
+                    }
+
+                    <button class="btn btn-outline-secondary" @onclick="() => Reinitialiser(10)">
+                        Reset (10s)
+                    </button>
+                    <button class="btn btn-outline-secondary" @onclick="() => Reinitialiser(60)">
+                        Reset (1m)
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        @* 2. HORLOGE EN DIRECT *@
+        <div class="col-md-5">
+            <div class="card p-4 shadow-sm text-center h-100 d-flex flex-column justify-content-center">
+                <h5 class="mb-3">2. Horloge temps réel</h5>
+                <div class="fs-2 fw-bold text-secondary">
+                    @heureActuelle.ToString("HH:mm:ss")
+                </div>
+                <small class="text-muted mt-2">
+                    @heureActuelle.ToString("dddd dd MMMM yyyy")
+                </small>
+            </div>
+        </div>
+    </div>
+</ExempleViewer>
+
+@code {
+    private int secondesRestantes = 10;
+    private bool enCours;
+    private DateTime heureActuelle = DateTime.Now;
+
+    private CancellationTokenSource? cts;
+
+    protected override void OnInitialized()
+    {
+        // Lance la boucle asynchrone en arrière-plan dès l'ouverture de la page
+        cts = new CancellationTokenSource();
+        _ = ExecuterBoucleTimer(cts.Token);
+    }
+
+    private async Task ExecuterBoucleTimer(CancellationToken token)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+
+        try
+        {
+            while (await timer.WaitForNextTickAsync(token))
+            {
+                heureActuelle = DateTime.Now;
+
+                if (enCours && secondesRestantes > 0)
+                {
+                    secondesRestantes--;
+                    if (secondesRestantes == 0)
+                    {
+                        enCours = false;
+                    }
+                }
+
+                // Demande à Blazor de rafraîchir l'affichage
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Arrêt normal lorsque l'utilisateur quitte la page
+        }
+    }
+
+    private void Demarrer()
+    {
+        if (secondesRestantes > 0)
+        {
+            enCours = true;
+        }
+    }
+
+    private void Pause()
+    {
+        enCours = false;
+    }
+
+    private void Reinitialiser(int secondes)
+    {
+        enCours = false;
+        secondesRestantes = secondes;
+    }
+
+    public void Dispose()
+    {
+        // Très important : arrête proprement le timer quand on quitte la page
+        cts?.Cancel();
+        cts?.Dispose();
+    }
+}

@@ -1,0 +1,160 @@
+﻿@page "/examples/export-pdf"
+@using System.Text
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<ExempleViewer NomFichier="Export_PDF.razor">
+    <h3>Exemple : Export PDF (« Enregistrer sous... »)</h3>
+    <p class="text-muted small mb-3">
+        Génère un fichier <code>.pdf</code> en mémoire et ouvre la fenêtre native pour choisir l'emplacement et le nom.
+    </p>
+
+    <div class="card p-4 shadow-sm" style="max-width: 650px;">
+        <div class="row g-3 mb-3">
+            <div class="col-md-6">
+                <label class="form-label small fw-bold">Nom du client</label>
+                <input type="text" class="form-control" @bind="nomClient" />
+            </div>
+            <div class="col-md-6">
+                <label class="form-label small fw-bold">Numéro de document</label>
+                <input type="text" class="form-control" @bind="numeroFacture" />
+            </div>
+        </div>
+
+        <table class="table table-sm table-bordered mb-3">
+            <thead class="table-light">
+                <tr>
+                    <th>Prestation</th>
+                    <th class="text-end">Montant</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var ligne in lignes)
+                {
+                    <tr>
+                        <td>@ligne.Libelle</td>
+                        <td class="text-end">@ligne.Montant.ToString("F2") EUR</td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot>
+                <tr class="fw-bold">
+                    <td>TOTAL</td>
+                    <td class="text-end">@lignes.Sum(l => l.Montant).ToString("F2") EUR</td>
+                </tr>
+            </tfoot>
+        </table>
+
+        @if (!string.IsNullOrEmpty(statut))
+        {
+            <div class="alert alert-info py-2 small mb-3">@statut</div>
+        }
+
+        <div>
+            <button type="button" class="btn btn-danger" @onclick="ExporterPdf">
+                📄 Enregistrer le PDF sous...
+            </button>
+        </div>
+    </div>
+</ExempleViewer>
+
+@code {
+    private IJSObjectReference? jsModule;
+    private string? statut;
+
+    private string nomClient = "Garage Dupont SRL";
+    private string numeroFacture = "FAC-2026-042";
+
+    private List<LigneDoc> lignes =
+    [
+        new("Entretien complet et vidange", 145.00m),
+        new("Remplacement plaquettes de frein", 98.50m),
+        new("Diagnostic electronique OBD", 45.00m)
+    ];
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            jsModule = await JS.InvokeAsync<IJSObjectReference>(
+                "import", "./Components/Pages/Examples/Exports/Export_PDF.razor.js");
+        }
+    }
+
+    private async Task ExporterPdf()
+    {
+        if (jsModule is null) return;
+
+        var base64 = GenererBase64Pdf();
+        statut = await jsModule.InvokeAsync<string>(
+            "enregistrerSous", $"{numeroFacture}.pdf", "application/pdf", ".pdf", base64);
+    }
+
+    private string GenererBase64Pdf()
+    {
+        var contenu = new StringBuilder();
+        contenu.AppendLine("BT");
+        contenu.AppendLine("/F1 18 Tf 50 780 Td");
+        contenu.AppendLine($"({EchapperPdf($"DOCUMENT : {numeroFacture}")}) Tj");
+
+        contenu.AppendLine("/F1 11 Tf 0 -28 Td");
+        contenu.AppendLine($"({EchapperPdf($"Date : {DateTime.Now:dd/MM/yyyy}   |   Client : {nomClient}")}) Tj");
+
+        contenu.AppendLine("0 -25 Td (------------------------------------------------------------) Tj");
+
+        foreach (var l in lignes)
+        {
+            contenu.AppendLine("0 -20 Td");
+            contenu.AppendLine($"({EchapperPdf($"{l.Libelle.PadRight(45)} {l.Montant,8:F2} EUR")}) Tj");
+        }
+
+        contenu.AppendLine("0 -20 Td (------------------------------------------------------------) Tj");
+        contenu.AppendLine("/F1 13 Tf 0 -24 Td");
+        contenu.AppendLine($"({EchapperPdf($"TOTAL A PAYER : {lignes.Sum(l => l.Montant):F2} EUR")}) Tj");
+        contenu.AppendLine("ET");
+
+        var streamBytes = Encoding.Latin1.GetBytes(contenu.ToString());
+
+        var pdf = new StringBuilder();
+        var offsets = new List<int>();
+
+        pdf.Append("%PDF-1.4\n");
+
+        offsets.Add(pdf.Length);
+        pdf.Append("1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n");
+
+        offsets.Add(pdf.Length);
+        pdf.Append("2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n");
+
+        offsets.Add(pdf.Length);
+        pdf.Append("3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj\n");
+
+        offsets.Add(pdf.Length);
+        pdf.Append($"4 0 obj << /Length {streamBytes.Length} >> stream\n{contenu}endstream endobj\n");
+
+        offsets.Add(pdf.Length);
+        pdf.Append("5 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Courier >> endobj\n");
+
+        var xrefPos = pdf.Length;
+        pdf.Append($"xref\n0 {offsets.Count + 1}\n");
+        pdf.Append("0000000000 65535 f \n");
+        foreach (var off in offsets)
+        {
+            pdf.Append($"{off:D10} 00000 n \n");
+        }
+
+        pdf.Append($"trailer << /Size {offsets.Count + 1} /Root 1 0 R >>\nstartxref\n{xrefPos}\n%%EOF");
+
+        return Convert.ToBase64String(Encoding.Latin1.GetBytes(pdf.ToString()));
+    }
+
+    private static string EchapperPdf(string texte) =>
+        texte.Replace("\\", "\\\\").Replace("(", "\\(").Replace(")", "\\)");
+
+    public async ValueTask DisposeAsync()
+    {
+        if (jsModule is not null) await jsModule.DisposeAsync();
+    }
+
+    public record LigneDoc(string Libelle, decimal Montant);
+}

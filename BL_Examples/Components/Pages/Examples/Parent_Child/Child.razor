@@ -1,0 +1,45 @@
+﻿<div class="card shadow-sm h-100">
+    <div class="card-body d-flex flex-column">
+        <h5 class="card-title">@Nom</h5>
+        <p class="text-primary fw-bold fs-5 mb-3">@Prix.ToString("C2")</p>
+
+        <div class="mt-auto d-flex gap-2">
+            @* Déclenche un événement vers le Parent en lui envoyant le Nom du produit *@
+            <button type="button" class="btn btn-sm btn-primary flex-grow-1" @onclick="Ajouter">
+                + Ajouter au panier
+            </button>
+
+            <button type="button" class="btn btn-sm btn-outline-danger" @onclick="Supprimer" title="Retirer de la liste">
+                ✕
+            </button>
+        </div>
+    </div>
+</div>
+
+@code {
+    // 1. DONNÉES REÇUES DU PARENT ([Parameter])
+    [Parameter, EditorRequired]
+    public string Nom { get; set; } = "";
+
+    [Parameter]
+    public decimal Prix { get; set; }
+
+    // 2. ÉVÉNEMENTS ENVOYÉS AU PARENT (EventCallback)
+    [Parameter]
+    public EventCallback<string> OnAjouterAuPanier { get; set; }
+
+    [Parameter]
+    public EventCallback OnSupprimer { get; set; }
+
+    private async Task Ajouter()
+    {
+        // Envoie le nom du produit au parent
+        await OnAjouterAuPanier.InvokeAsync(Nom);
+    }
+
+    private async Task Supprimer()
+    {
+        // Notifie simplement le parent sans donnée supplémentaire
+        await OnSupprimer.InvokeAsync();
+    }
+}

@@ -1,0 +1,182 @@
+﻿@page "/examples/upload-multi"
+@* @rendermode InteractiveServer *@
+@inject IWebHostEnvironment Env
+
+<ExempleViewer NomFichier="UploadMulti.razor">
+    <h3>Exemple : Multi-Upload d'images</h3>
+
+    <div class="card p-4 shadow-sm" style="max-width: 800px;">
+        @* 1. Sélection multiple *@
+        <div class="mb-3">
+            <label class="form-label fw-bold">
+                Choisir plusieurs images (Max @MaxFichiers fichiers, 2 Mo par image)
+            </label>
+            <InputFile OnChange="HandleFilesSelected"
+                       multiple
+                       accept=".jpg,.jpeg,.png,.webp"
+                       class="form-control" />
+        </div>
+
+        @* Affichage des erreurs éventuelles *@
+        @if (erreurs.Any())
+        {
+            <div class="alert alert-danger py-2">
+                <ul class="mb-0 small">
+                    @foreach (var err in erreurs)
+                    {
+                        <li>@err</li>
+                    }
+                </ul>
+            </div>
+        }
+
+        @* 2. Galerie de prévisualisation *@
+        @if (imagesPrevisualisees.Any())
+        {
+            <div class="row g-3 mb-3">
+                @foreach (var item in imagesPrevisualisees)
+                {
+                    <div class="col-6 col-md-4">
+                        <div class="card h-100 shadow-sm">
+                            <img src="@item.PreviewUrl"
+                                 class="card-img-top"
+                                 style="height: 140px; object-fit: cover;"
+                                 alt="@item.Fichier.Name" />
+                            <div class="card-body p-2">
+                                <p class="card-title small text-truncate mb-1" title="@item.Fichier.Name">
+                                    @item.Fichier.Name
+                                </p>
+                                <small class="text-muted">@(item.Fichier.Size / 1024) Ko</small>
+                            </div>
+                            <div class="card-footer p-1 bg-white border-top-0">
+                                <button type="button"
+                                        class="btn btn-sm btn-outline-danger w-100"
+                                        @onclick="() => RetirerImage(item)">
+                                    Retirer
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <div class="d-flex gap-2">
+                <button type="button"
+                        class="btn btn-success"
+                        @onclick="SauvegarderTout"
+                        disabled="@enCours">
+                    @(enCours ? "Enregistrement..." : $"Enregistrer ({imagesPrevisualisees.Count} image(s))")
+                </button>
+                <button type="button"
+                        class="btn btn-outline-secondary"
+                        @onclick="ToutEffacer">
+                    Tout effacer
+                </button>
+            </div>
+        }
+
+        @* Message de confirmation *@
+        @if (!string.IsNullOrEmpty(messageSucces))
+        {
+            <div class="alert alert-success mt-3 mb-0">
+                @messageSucces
+            </div>
+        }
+    </div>
+</ExempleViewer>
+
+@code {
+    private const int MaxFichiers = 5;
+    private const long TailleMaxOctets = 2 * 1024 * 1024; // 2 Mo
+
+    private List<ImageItem> imagesPrevisualisees = [];
+    private List<string> erreurs = [];
+    private string? messageSucces;
+    private bool enCours;
+
+    private async Task HandleFilesSelected(InputFileChangeEventArgs e)
+    {
+        erreurs.Clear();
+        messageSucces = null;
+
+        // e.GetMultipleFiles(MaxFichiers) permet de récupérer jusqu'à MaxFichiers fichiers
+        var fichiers = e.GetMultipleFiles(MaxFichiers);
+
+        foreach (var fichier in fichiers)
+        {
+            if (imagesPrevisualisees.Count >= MaxFichiers)
+            {
+                erreurs.Add($"Limite de {MaxFichiers} images atteinte.");
+                break;
+            }
+
+            if (fichier.Size > TailleMaxOctets)
+            {
+                erreurs.Add($"{fichier.Name} dépasse 2 Mo et a été ignoré.");
+                continue;
+            }
+
+            try
+            {
+                var format = fichier.ContentType;
+                var miniature = await fichier.RequestImageFileAsync(format, 400, 400);
+
+                using var stream = miniature.OpenReadStream(TailleMaxOctets);
+                using var ms = new MemoryStream();
+                await stream.CopyToAsync(ms);
+
+                var previewUrl = $"data:{format};base64,{Convert.ToBase64String(ms.ToArray())}";
+                imagesPrevisualisees.Add(new ImageItem(fichier, previewUrl));
+            }
+            catch (Exception ex)
+            {
+                erreurs.Add($"Erreur sur {fichier.Name} : {ex.Message}");
+            }
+        }
+    }
+
+    private void RetirerImage(ImageItem item)
+    {
+        imagesPrevisualisees.Remove(item);
+    }
+
+    private void ToutEffacer()
+    {
+        imagesPrevisualisees.Clear();
+        erreurs.Clear();
+        messageSucces = null;
+    }
+
+    private async Task SauvegarderTout()
+    {
+        if (!imagesPrevisualisees.Any()) return;
+
+        enCours = true;
+        try
+        {
+            var dossierUploads = Path.Combine(Env.WebRootPath, "uploads");
+            Directory.CreateDirectory(dossierUploads);
+
+            int compteur = 0;
+            foreach (var item in imagesPrevisualisees)
+            {
+                var extension = Path.GetExtension(item.Fichier.Name);
+                var nomUnique = $"{Guid.NewGuid()}{extension}";
+                var cheminComplet = Path.Combine(dossierUploads, nomUnique);
+
+                await using var fs = new FileStream(cheminComplet, FileMode.Create);
+                await item.Fichier.OpenReadStream(TailleMaxOctets).CopyToAsync(fs);
+                compteur++;
+            }
+
+            messageSucces = $"{compteur} image(s) enregistrée(s) dans wwwroot/uploads/.";
+            imagesPrevisualisees.Clear();
+        }
+        finally
+        {
+            enCours = false;
+        }
+    }
+
+    public record ImageItem(IBrowserFile Fichier, string PreviewUrl);
+}

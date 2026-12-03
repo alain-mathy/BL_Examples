@@ -1,0 +1,136 @@
+﻿@page "/examples/spinner"
+@* @rendermode InteractiveServer *@
+
+<ExempleViewer NomFichier="Spinner.razor">
+    <h3>Exemple : Spinners de chargement &amp; États vides</h3>
+
+    <div class="row g-4" style="max-width: 900px;">
+        @* 1. CHARGEMENT D'UNE LISTE (3 états : Chargement / Vide / Données) *@
+        <div class="col-md-7">
+            <div class="card shadow-sm h-100">
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <span class="fw-bold">1. Chargement asynchrone d'une liste</span>
+                    <div class="d-flex gap-1">
+                        <button class="btn btn-sm btn-outline-primary" @onclick="() => ChargerDonnees(simulerVide: false)" disabled="@isLoadingList">
+                            Recharger
+                        </button>
+                        <button class="btn btn-sm btn-outline-secondary" @onclick="() => ChargerDonnees(simulerVide: true)" disabled="@isLoadingList">
+                            Simuler vide
+                        </button>
+                    </div>
+                </div>
+
+                <div class="card-body">
+                    @if (isLoadingList)
+                    {
+                        @* ÉTAT 1 : EN COURS DE CHARGEMENT *@
+                        <div class="text-center py-4">
+                            <div class="spinner-border text-primary" role="status">
+                                <span class="visually-hidden">Chargement...</span>
+                            </div>
+                            <p class="text-muted mt-2 mb-0">Chargement des données en cours...</p>
+                        </div>
+                    }
+                    else if (articles is null || !articles.Any())
+                    {
+                        @* ÉTAT 2 : AUCUNE DONNÉE TROUVÉE *@
+                        <div class="text-center py-4 text-muted">
+                            <p class="mb-1 fw-bold">Aucun article disponible</p>
+                            <small>Cliquez sur « Recharger » pour récupérer la liste.</small>
+                        </div>
+                    }
+                    else
+                    {
+                        @* ÉTAT 3 : DONNÉES CHARGÉES *@
+                        <ul class="list-group list-group-flush">
+                            @foreach (var item in articles)
+                            {
+                                <li class="list-group-item">@item</li>
+                            }
+                        </ul>
+                    }
+                </div>
+            </div>
+        </div>
+
+        @* 2. BOUTON D'ACTION + VARIANTES VISUELLES *@
+        <div class="col-md-5">
+            <div class="card shadow-sm mb-4">
+                <div class="card-header fw-bold">2. Bouton avec spinner (Anti double-clic)</div>
+                <div class="card-body">
+                    <p class="small text-muted">Désactive le bouton et affiche un mini-spinner pendant l'action :</p>
+                    <button class="btn btn-success" @onclick="SauvegarderAction" disabled="@isSaving">
+                        @if (isSaving)
+                        {
+                            <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                            <span>Enregistrement...</span>
+                        }
+                        else
+                        {
+                            <span>Enregistrer</span>
+                        }
+                    </button>
+
+                    @if (!string.IsNullOrEmpty(messageSauvegarde))
+                    {
+                        <div class="alert alert-success mt-3 mb-0 py-2 small">@messageSauvegarde</div>
+                    }
+                </div>
+            </div>
+
+            <div class="card shadow-sm">
+                <div class="card-header fw-bold">3. Styles Bootstrap disponibles</div>
+                <div class="card-body d-flex align-items-center gap-3">
+                    <div class="spinner-border text-primary" role="status"></div>
+                    <div class="spinner-border text-danger spinner-border-sm" role="status"></div>
+                    <div class="spinner-grow text-success" role="status"></div>
+                    <div class="spinner-grow text-warning spinner-grow-sm" role="status"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</ExempleViewer>
+
+@code {
+    private bool isLoadingList = true;
+    private List<string>? articles;
+
+    private bool isSaving;
+    private string? messageSauvegarde;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ChargerDonnees(simulerVide: false);
+    }
+
+    private async Task ChargerDonnees(bool simulerVide)
+    {
+        isLoadingList = true;
+        articles = null;
+
+        // Simule un appel API ou Base de données de 1,5 seconde
+        await Task.Delay(1500);
+
+        articles = simulerVide
+            ? []
+            : ["Clé dynamométrique", "Revue Technique Peugeot 208", "Valise diagnostic OBD2"];
+
+        isLoadingList = false;
+    }
+
+    private async Task SauvegarderAction()
+    {
+        isSaving = true;
+        messageSauvegarde = null;
+
+        try
+        {
+            await Task.Delay(1500);
+            messageSauvegarde = "Action terminée avec succès !";
+        }
+        finally
+        {
+            isSaving = false;
+        }
+    }
+}

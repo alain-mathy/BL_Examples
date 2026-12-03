@@ -1,0 +1,113 @@
+﻿@page "/examples/cards-stock"
+@* @rendermode InteractiveServer *@
+
+<ExempleViewer NomFichier="Cards-Stock.razor">
+    <h3>Exemple : Cartes avec gestion de quantité &amp; Stock</h3>
+
+    @* BARRE DE RÉSUMÉ DU STOCK *@
+    <div class="d-flex flex-wrap gap-3 mb-4" style="max-width: 950px;">
+        <span class="badge bg-success fs-6">
+            En stock : @articles.Count(a => a.Quantite > 0) produit(s)
+        </span>
+        <span class="badge bg-danger fs-6">
+            Rupture : @articles.Count(a => a.Quantite == 0) produit(s)
+        </span>
+        <span class="badge bg-dark fs-6 ms-auto">
+            Valeur totale : @articles.Sum(a => a.Prix * a.Quantite).ToString("C2")
+        </span>
+    </div>
+
+    @* GRILLE DE CARTES AVEC QUANTITÉ *@
+    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4" style="max-width: 950px;">
+        @foreach (var article in articles)
+        {
+            var enRupture = article.Quantite == 0;
+
+            <div class="col">
+                <div class="card h-100 shadow-sm @(enRupture ? "border-danger" : "")">
+                    <div class="card-header d-flex justify-content-between align-items-center bg-light">
+                        <span class="fw-bold text-truncate">@article.Nom</span>
+
+                        @if (enRupture)
+                        {
+                            <span class="badge bg-danger">Rupture de stock</span>
+                        }
+                        else
+                        {
+                            <span class="badge bg-success">En stock</span>
+                        }
+                    </div>
+
+                    <div class="card-body d-flex flex-column">
+                        <p class="card-text text-muted small flex-grow-1">
+                            @article.Description
+                        </p>
+
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <span class="text-muted small">Prix unitaire :</span>
+                            <span class="fs-5 fw-bold text-primary">@article.Prix.ToString("C2")</span>
+                        </div>
+
+                        @* Contrôle de la quantité (- / valeur / +) *@
+                        <div class="d-flex justify-content-between align-items-center pt-2 border-top">
+                            <span class="fw-bold small">Quantité :</span>
+
+                            <div class="input-group input-group-sm" style="width: 120px;">
+                                <button type="button"
+                                        class="btn btn-outline-danger"
+                                        disabled="@enRupture"
+                                        @onclick="() => DiminuerQuantite(article)">
+                                    -
+                                </button>
+
+                                <span class="form-control text-center fw-bold @(enRupture ? "text-danger" : "")">
+                                    @article.Quantite
+                                </span>
+
+                                <button type="button"
+                                        class="btn btn-outline-success"
+                                        @onclick="() => AugmenterQuantite(article)">
+                                    +
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</ExempleViewer>
+
+@code {
+    private List<ArticleStock> articles =
+    [
+        new(1, "Clé dynamométrique", "Plage 20 à 200 Nm avec coffret.", 89.90m, 4),
+        new(2, "Huile moteur 5W30 (5L)", "Bidon norme ACEA C3.", 42.00m, 0),
+        new(3, "Valise diagnostic OBD2", "Lecture codes défauts moteur.", 129.00m, 2),
+        new(4, "Filtre à huile universel", "Compatible moteurs essence/diesel.", 14.50m, 0),
+        new(5, "Chargeur de batterie 12V", "Maintien de charge intelligent.", 55.00m, 7),
+        new(6, "Jeu de plaquettes avant", "Qualité origine homologuée.", 48.00m, 1)
+    ];
+
+    private void AugmenterQuantite(ArticleStock article)
+    {
+        article.Quantite++;
+    }
+
+    private void DiminuerQuantite(ArticleStock article)
+    {
+        if (article.Quantite > 0)
+        {
+            article.Quantite--;
+        }
+    }
+
+    public class ArticleStock(int id, string nom, string description, decimal prix, int quantite)
+    {
+        public int Id { get; set; } = id;
+        public string Nom { get; set; } = nom;
+        public string Description { get; set; } = description;
+        public decimal Prix { get; set; } = prix;
+        public int Quantite { get; set; } = quantite;
+    }
+}
